@@ -4699,7 +4699,7 @@ html.theme-dark .favorite-btn.is-on {
 }
 
 .app-shell.portraits-bw .quiz img,
-.app-shell.portraits-bw .special-play img:not(.quiz-eagle):not(.flash-emblem img) {
+.app-shell.portraits-bw .special-play img:not(.quiz-eagle) {
   filter: grayscale(100%) contrast(1.1);
 }
 
@@ -4885,13 +4885,6 @@ html.theme-dark .favorite-btn.is-on {
   font-size: 0.72rem;
 }
 
-.flash-stage {
-  display: grid;
-  place-items: center;
-  min-height: 180px;
-}
-
-.flash-photo,
 .tourney-photo,
 .status-card img {
   width: min(46vw, 180px);
@@ -4899,19 +4892,6 @@ html.theme-dark .favorite-btn.is-on {
   object-fit: cover;
   border-radius: 16px;
   border: 1px solid #b9a779;
-}
-
-.flash-emblem {
-  width: min(46vw, 180px);
-  height: min(46vw, 180px);
-  border-radius: 16px;
-  background: #260f14;
-  display: grid;
-  place-items: center;
-}
-
-.flash-emblem img {
-  width: 72px;
 }
 
 .flash-choices,
@@ -6864,6 +6844,11 @@ html.theme-dark .home-setup .exclude-box p {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  border: 0;
+  background: transparent;
+  color: #260f14;
+  padding: 0;
+  font: inherit;
   font-size: 1rem;
 }
 
@@ -6929,8 +6914,11 @@ html.theme-dark .home-setup .exclude-box p {
   color: #988561;
 }
 
-.review-mark.bad {
+.review-mark.bad,
+.results .review-list li.bad .review-mark,
+.results .review-list li.bad .review-mark svg {
   color: #4a151e;
+  background: #fbf9f4;
 }
 
 .review-time {
@@ -7068,10 +7056,14 @@ html.theme-dark .home-setup .exclude-box p {
   font-size: 1.05rem;
 }
 
-html.theme-dark .results-topbar h1,
-html.theme-dark .review-title,
-html.theme-dark .results .review-toggle {
+html.theme-dark .results-topbar h1 {
   color: var(--dm-ink);
+}
+
+html.theme-dark .results .review-title,
+html.theme-dark .results .review-toggle {
+  background: transparent;
+  color: var(--dm-card-ink);
 }
 
 html.theme-dark .results-home-icon,
@@ -7121,7 +7113,10 @@ html.theme-dark .results .review-mark.ok {
   color: #988561;
 }
 
-html.theme-dark .results .review-mark.bad {
+html.theme-dark .results .review-mark.bad,
+html.theme-dark .results .review-list li.bad .review-mark,
+html.theme-dark .results .review-list li.bad .review-mark svg {
+  background: #fbf9f4;
   color: #4a151e;
 }
 
@@ -7260,7 +7255,13 @@ html.theme-dark .special-card em {
 }
 
 html.theme-dark .info-tip {
-  color: var(--dm-card-ink);
+  color: #b9a779;
+}
+
+html.theme-dark .rank-strip .info-tip,
+html.theme-dark .discovery-progress .info-tip,
+html.theme-dark .results .review-panel .info-tip {
+  color: #4a151e;
 }
 
 html.theme-dark .results-score-card .info-tip,

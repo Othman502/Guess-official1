@@ -69,27 +69,6 @@ export const RAPID_RANKS: RankBadge[] = [
   { min: 70, title: 'سريع البديهة', emoji: '⚡' },
 ]
 
-const FEMALE_DISTRACTOR_NAMES = [
-  { name: 'مادونا سهيل بشارة', nameEn: 'Madonna Suhail Bishara' },
-  { name: 'إلهام أحمد', nameEn: 'Ilham Ahmad' },
-  { name: 'نور عربو', nameEn: 'Nour Arabo' },
-  { name: 'ميساء صابرين', nameEn: 'Maysaa Sabreen' },
-] as const
-
-const FEMALE_DISTRACTOR_FALLBACK: Official[] = FEMALE_DISTRACTOR_NAMES.map((item, index) => ({
-  id: `fallback-female-${index + 1}`,
-  name: item.name,
-  nameEn: item.nameEn,
-  title: 'شخصية عامة',
-  category: 'ministers',
-  categoryLabel: 'الوزراء',
-  hint: '',
-  photo: '',
-  source: '',
-  gender: 'female',
-  isFormer: false,
-}))
-
 export function photoUrl(official: Official): string {
   return `/${official.photo}`
 }
@@ -295,7 +274,7 @@ export function buildTrueFalseQuestions(
   const picked = shuffle(pool, rand).slice(0, Math.min(count, pool.length))
   return picked.map((official) => {
     const isTrue = rand() >= 0.5
-    const decoyPool = pool.filter((item) => item.id !== official.id)
+    const decoyPool = pool.filter((item) => item.id !== official.id && item.gender === official.gender)
     const decoy = decoyPool[Math.floor(rand() * decoyPool.length)] ?? official
     const shown = isTrue || decoy.id === official.id ? official : decoy
     return {
@@ -502,33 +481,6 @@ export function pickDistractors(
   for (const tier of tiers) {
     for (const candidate of shuffle(tier, rand)) {
       if (picked.length >= 3) return picked
-      if (seen.has(candidate.id)) continue
-      seen.add(candidate.id)
-      picked.push(candidate)
-    }
-  }
-
-  const otherFemales = officials.filter(
-    (item) => item.id !== correct.id && item.gender === 'female',
-  )
-  if (wantFemale && otherFemales.length < 3) {
-    const fallbackTiers = [
-      FEMALE_DISTRACTOR_FALLBACK.filter((item) => unused(item)),
-      FEMALE_DISTRACTOR_FALLBACK,
-    ]
-    for (const tier of fallbackTiers) {
-      for (const candidate of shuffle(tier, rand)) {
-        if (picked.length >= 3) return picked
-        if (seen.has(candidate.id)) continue
-        seen.add(candidate.id)
-        picked.push(candidate)
-      }
-    }
-  }
-
-  if (picked.length < 3) {
-    for (const candidate of shuffle(pool.filter((item) => item.id !== correct.id), rand)) {
-      if (picked.length >= 3) break
       if (seen.has(candidate.id)) continue
       seen.add(candidate.id)
       picked.push(candidate)

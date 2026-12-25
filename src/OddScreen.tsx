@@ -12,13 +12,22 @@ interface OddQuestion {
 }
 
 function buildQuestion(): OddQuestion {
-  const eligible = PLAYABLE_CATEGORIES.filter(
-    (category) => officials.filter((item) => item.category === category).length >= 3,
-  )
-  const shared = shuffle(eligible)[0] ?? 'ministers'
+  const genders = shuffle(['male', 'female'] as const)
+  for (const gender of genders) {
+    const eligible = PLAYABLE_CATEGORIES.filter(
+      (category) => officials.filter((item) => item.category === category && item.gender === gender).length >= 3,
+    )
+    if (eligible.length === 0) continue
+    const shared = shuffle(eligible)[0]
+    const trio = shuffle(officials.filter((item) => item.category === shared && item.gender === gender)).slice(0, 3)
+    const oddPool = officials.filter((item) => item.category !== shared && item.gender === gender)
+    const odd = shuffle(oddPool)[0]
+    if (!shared || trio.length < 3 || !odd) continue
+    return { faces: shuffle([...trio, odd]), oddId: odd.id, shared }
+  }
+  const shared = 'ministers'
   const trio = shuffle(officials.filter((item) => item.category === shared)).slice(0, 3)
-  const oddPool = officials.filter((item) => item.category !== shared)
-  const odd = shuffle(oddPool)[0] ?? officials[0]
+  const odd = shuffle(officials.filter((item) => item.category !== shared))[0] ?? officials[0]
   return { faces: shuffle([...trio, odd]), oddId: odd.id, shared }
 }
 

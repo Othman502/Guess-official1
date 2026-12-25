@@ -113,7 +113,6 @@ import {
 import { Encyclopedia } from './Encyclopedia'
 import { OddScreen } from './OddScreen'
 import { MapScreen } from './MapScreen'
-import { FlashScreen } from './FlashScreen'
 import { StatusScreen } from './StatusScreen'
 import { TournamentScreen } from './TournamentScreen'
 import { CustomChallenge } from './CustomChallenge'
@@ -280,10 +279,6 @@ const RULE_SECTIONS: Array<{
       {
         title: 'خمّن المحافظة',
         text: 'تظهر صورة المحافظ ومنصبه، وتختار محافظته من الخريطة أو من الأسماء.',
-      },
-      {
-        title: 'الومضة السريعة',
-        text: 'تظهر الصورة لثانية ونصف ثم تُغطّى، وبعدها تختار الاسم.',
       },
       {
         title: 'حالي أم سابق؟',
@@ -1707,7 +1702,7 @@ function App() {
   }
 
   return (
-    <div className={`app-shell ${screenLeaving ? 'screen-leaving' : ''} ${screen === 'quiz' || screen === 'body' || screen === 'handoff' || screen === 'odd' || screen === 'map' || screen === 'flash' || screen === 'status' || screen === 'tourney' || screen === 'custom' ? 'is-playing' : ''} ${screen === 'results' || screen === 'versus' ? 'is-results' : ''} ${bwPortraits ? 'portraits-bw' : ''}`}>
+    <div className={`app-shell ${screenLeaving ? 'screen-leaving' : ''} ${screen === 'quiz' || screen === 'body' || screen === 'handoff' || screen === 'odd' || screen === 'map' || screen === 'status' || screen === 'tourney' || screen === 'custom' ? 'is-playing' : ''} ${screen === 'results' || screen === 'versus' ? 'is-results' : ''} ${bwPortraits ? 'portraits-bw' : ''}`}>
       <div className="pattern" aria-hidden="true" />
       {screen === 'home' && <SiteHeader bestScore={bestScore} onOpenSettings={() => setSettingsOpen(true)} />}
       {screen === 'home' && (
@@ -1956,10 +1951,6 @@ function App() {
             setPlayOrigin('extraModes')
             setScreen('map')
           }}
-          onStartFlash={() => {
-            setPlayOrigin('extraModes')
-            setScreen('flash')
-          }}
           onStartStatus={() => {
             setPlayOrigin('extraModes')
             setScreen('status')
@@ -2069,7 +2060,6 @@ function App() {
           }}
         />
       )}
-      {screen === 'flash' && <FlashScreen onExit={returnFromPlay} onCorrect={awardSpecialXp} />}
       {screen === 'status' && <StatusScreen onExit={returnFromPlay} onCorrect={awardSpecialXp} />}
       {screen === 'body' && (
         <BodyScreen
@@ -2597,7 +2587,6 @@ function HomeScreen({
   onPlayIncomingCustom,
   onStartOdd,
   onStartMap,
-  onStartFlash,
   onStartStatus,
   onStartTourney,
   onStartLives,
@@ -2663,7 +2652,6 @@ function HomeScreen({
   onPlayIncomingCustom: () => void
   onStartOdd: () => void
   onStartMap: () => void
-  onStartFlash: () => void
   onStartStatus: () => void
   onStartTourney: () => void
   onStartLives: () => void
@@ -3136,14 +3124,6 @@ function HomeScreen({
               <em>سلسلة: {livesBest}</em>
               <div className="special-card-actions">
                 <button type="button" onClick={onStartLives}>ابدأ</button>
-              </div>
-            </article>
-            <article className="special-card">
-              <span className="special-card-icon" aria-hidden="true">✧</span>
-              <strong>الومضة السريعة</strong>
-              <span>تظهر الصورة ثم تُغطّى، وبعدها تختار الاسم.</span>
-              <div className="special-card-actions">
-                <button type="button" onClick={onStartFlash}>ابدأ</button>
               </div>
             </article>
             <article className="special-card">
