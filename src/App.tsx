@@ -687,14 +687,10 @@ function App() {
     setPromotion(rank)
   }
 
-  function grantCorrectXp() {
-    const next = addXp(xpForCorrect(true))
+  function awardSpecialXp(amount = 1) {
+    const next = addXp(amount)
     setXp(next)
     celebrateRank(next)
-  }
-
-  function awardSpecialXp() {
-    grantCorrectXp()
   }
 
   function useFifty() {
@@ -3683,7 +3679,7 @@ function HomeScreen({
               <ModeHelpButton id="whoami" />
               <span className="special-card-icon" aria-hidden="true">؟</span>
               <strong>من أنا؟</strong>
-              <span>قرائن تظهر واحدة تلو الأخرى من البيانات الموثّقة.</span>
+              <span>تلميحات متدرجة، والإجابة المبكرة تمنح نقاطاً أكثر.</span>
               <div className="special-card-actions">
                 <button type="button" onClick={onStartWhoAmI}>ابدأ</button>
               </div>

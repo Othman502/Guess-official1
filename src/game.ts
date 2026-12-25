@@ -534,8 +534,11 @@ export function pickDistractors(
 
   const picked: Official[] = []
   const seen = new Set<string>([correct.id])
+  const rosterGender = officials.filter(
+    (item) => item.id !== correct.id && isFemaleOfficial(item) === wantFemale,
+  )
 
-  for (const tier of tiers) {
+  for (const tier of [...tiers, rosterGender]) {
     for (const candidate of shuffle(tier, rand)) {
       if (picked.length >= 3) return picked
       if (seen.has(candidate.id)) continue

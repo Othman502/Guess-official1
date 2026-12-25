@@ -5436,7 +5436,8 @@ html.theme-dark .tourney-standings li {
   }
 
   .app-shell.is-playing .structure-screen,
-  .app-shell.is-playing .order-screen {
+  .app-shell.is-playing .order-screen,
+  .app-shell.is-playing .whoami-screen {
     overflow-x: hidden;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
@@ -7831,7 +7832,8 @@ html.theme-dark .info-pop {
   gap: 8px;
 }
 
-.app-shell:has(.structure-screen) {
+.app-shell:has(.structure-screen),
+.app-shell:has(.whoami-screen) {
   height: 100dvh;
   max-height: 100dvh;
   overflow: hidden;
@@ -8226,11 +8228,42 @@ html.theme-dark .results-honorific-progress .info-tip {
   color: #260f14;
 }
 
-.whoami-clues img {
+.whoami-clues li {
+  display: grid;
+  gap: 6px;
+}
+
+.whoami-source {
+  color: #4a151e;
+  font-size: 0.78rem;
+  width: fit-content;
+}
+
+.whoami-reveal {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+  color: #260f14;
+}
+
+.whoami-reveal img {
   width: min(220px, 100%);
-  aspect-ratio: 1;
+  aspect-ratio: 4 / 3;
   object-fit: cover;
+  object-position: top;
   border-radius: 12px;
+}
+
+.whoami-reveal span {
+  color: #4a151e;
+  font-size: 0.82rem;
+}
+
+html.theme-dark .whoami-source,
+html.theme-dark .whoami-reveal,
+html.theme-dark .whoami-reveal span {
+  color: var(--dm-card-ink);
 }
 
 .order-list {
