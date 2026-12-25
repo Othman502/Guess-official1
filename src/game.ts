@@ -1,4 +1,5 @@
 import { officials } from './data/loadOfficials'
+import { sortByProgressiveDifficulty } from './difficulty'
 import type {
   AnswerRecord,
   CategoryId,
@@ -583,10 +584,17 @@ export function buildQuestions(
         config.currentOnly,
       )
   return {
-    questions: questionsFromOfficials(selection.officials, config.mode),
+    questions: questionsFromOfficials(sortByProgressiveDifficulty(selection.officials), config.mode),
     nextSeenIds: selection.nextSeenIds,
     didReset: selection.didReset,
   }
+}
+
+export function isRecentlyAdded(official: Official, now = Date.now()): boolean {
+  if (!official.addedAt) return false
+  const stamp = Date.parse(official.addedAt)
+  if (!Number.isFinite(stamp)) return false
+  return now - stamp <= 1000 * 60 * 60 * 24 * 21
 }
 
 export function questionsFromOfficials(
@@ -1010,8 +1018,8 @@ export function shareSummary(params: {
   const kindLine =
     params.config.playKind === 'survival'
       ? 'حياة واحدة'
-      : params.config.playKind === 'mistakes'
-        ? 'تحدّي الأخطاء'
+        : params.config.playKind === 'mistakes'
+        ? 'مراجعة أغلاطك'
         : params.config.playKind === 'friend'
           ? 'تحدّي صديق'
           : params.config.playKind === 'blitz'

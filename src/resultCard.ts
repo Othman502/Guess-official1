@@ -230,8 +230,56 @@ export async function renderResultCard(input: ResultCardInput): Promise<Blob> {
   return blob
 }
 
-export async function shareResultCard(blob: Blob) {
-  const file = new File([blob], 'wujuh-aldawla.png', { type: 'image/png' })
+export async function renderStoryCard(input: ResultCardInput): Promise<Blob> {
+  await document.fonts.load('64px "Najwa Arabic"')
+  await document.fonts.ready
+  const canvas = document.createElement('canvas')
+  canvas.width = 1080
+  canvas.height = 1920
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('تعذّر رسم بطاقة القصة')
+
+  ctx.fillStyle = '#260f14'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.strokeStyle = '#b9a779'
+  ctx.lineWidth = 12
+  ctx.strokeRect(40, 40, canvas.width - 80, canvas.height - 80)
+
+  const eagle = await loadImage('/syrian-golden-eagle.svg')
+  ctx.drawImage(eagle, 390, 140, 300, 224)
+  drawFlag(ctx, 390, 390, 300, 200)
+
+  ctx.fillStyle = '#fbf9f4'
+  ctx.textAlign = 'center'
+  ctx.direction = 'rtl'
+  ctx.font = '78px "Najwa Arabic", sans-serif'
+  ctx.fillText('وجوه الدولة', 540, 700)
+  ctx.fillStyle = '#b9a779'
+  ctx.font = '108px "Najwa Arabic", sans-serif'
+  ctx.fillText(`${input.score} من ${input.total}`, 540, 860)
+  ctx.fillStyle = '#edebe0'
+  ctx.font = '44px "Najwa Arabic", sans-serif'
+  ctx.fillText(`الدقة ${input.accuracy}٪`, 540, 940)
+  if (input.playerRank) {
+    drawRankBoard(ctx, eagle, input.playerRank.id, 501, 980)
+    ctx.fillStyle = '#edebe0'
+    ctx.font = '38px "Najwa Arabic", sans-serif'
+    ctx.fillText(`${input.playerRank.title} · ${input.playerRank.tier}`, 540, 1140)
+  }
+  ctx.fillText(modeLabel(input.config.mode), 540, 1210)
+  ctx.fillText(`أفضل سلسلة ${input.bestStreak}`, 540, 1280)
+  ctx.fillStyle = '#b9a779'
+  ctx.font = '36px "Najwa Arabic", sans-serif'
+  ctx.fillText(SHARE_URL.replace('https://', ''), 540, 1760)
+
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+  if (!blob) throw new Error('تعذّر إنشاء صورة القصة')
+  return blob
+}
+
+export async function shareResultCard(blob: Blob, filename = 'wujuh-aldawla.png') {
+
+  const file = new File([blob], filename, { type: 'image/png' })
   const shareData = { files: [file], title: 'وجوه الدولة' }
   if (navigator.canShare?.(shareData) && navigator.share) {
     await navigator.share(shareData)
@@ -240,7 +288,7 @@ export async function shareResultCard(blob: Blob) {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = 'wujuh-aldawla.png'
+  link.download = filename
   link.click()
   URL.revokeObjectURL(url)
 }

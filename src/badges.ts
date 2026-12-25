@@ -79,6 +79,26 @@ export function highestHonorific(unlocked: string[]): string | null {
   return title
 }
 
+export function nextHonorificProgress(unlocked: string[], discovered: number): {
+  honorific: string
+  current: number
+  total: number
+} {
+  const next = BADGES.find((badge) => !unlocked.includes(badge.id)) ?? BADGES[BADGES.length - 1]
+  const raw = badgeProgress(next.id, discovered)
+  if (raw) {
+    const [current, total] = raw.split('/').map((part) => Number(part))
+    if (Number.isFinite(current) && Number.isFinite(total) && total > 0) {
+      return { honorific: next.honorific, current, total }
+    }
+  }
+  return {
+    honorific: next.honorific,
+    current: unlocked.length,
+    total: BADGES.length,
+  }
+}
+
 export function badgeProgress(id: string, discovered: number): string | null {
   if (id === 'ministers_10') return `${Math.min(loadCorrectMinisters().length, 10)}/10`
   if (id === 'discover_63') return `${Math.min(discovered, HALF_ROSTER)}/${HALF_ROSTER}`

@@ -491,3 +491,31 @@ export function saveCorrectMinisters(ids: string[]) {
   }
   return clean
 }
+
+const PAUSED_ROUND_KEY = 'guess-official-syria-paused-round'
+
+export function savePausedRound(snapshot: unknown) {
+  try {
+    localStorage.setItem(PAUSED_ROUND_KEY, JSON.stringify(snapshot))
+  } catch {
+    // The paused round stays in memory if storage is unavailable.
+  }
+}
+
+export function loadPausedRound<T>(): T | null {
+  try {
+    const raw = localStorage.getItem(PAUSED_ROUND_KEY)
+    if (!raw) return null
+    return JSON.parse(raw) as T
+  } catch {
+    return null
+  }
+}
+
+export function clearPausedRoundStore() {
+  try {
+    localStorage.removeItem(PAUSED_ROUND_KEY)
+  } catch {
+    // Ignore storage failures.
+  }
+}

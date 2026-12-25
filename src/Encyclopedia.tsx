@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { CATEGORY_ORDER, CATEGORY_PILL_LABELS, officials, photoUrl, sortOfficialsForDisplay } from './game'
+import { CATEGORY_ORDER, CATEGORY_PILL_LABELS, isRecentlyAdded, officials, photoUrl, sortOfficialsForDisplay } from './game'
 import { loadSeenStore, seenIdsFor } from './progress'
 import { loadFavorites, loadOfficialSort, toggleFavorite } from './records'
 import { loadMistakeCounts } from './storage'
@@ -107,7 +107,10 @@ export function Encyclopedia({ onClose }: { onClose: () => void }) {
             <li key={official.id}>
               <img src={photoUrl(official)} alt="" />
               <div>
-                <strong>{official.name}</strong>
+                <strong>
+                  {official.name}
+                  {isRecentlyAdded(official) ? <span className="new-tag">جديد</span> : null}
+                </strong>
                 <span dir="ltr">{official.nameEn}</span>
                 <span>{official.title}</span>
                 <span>{official.categoryLabel}</span>

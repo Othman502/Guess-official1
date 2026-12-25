@@ -59,7 +59,7 @@ import {
   saveLastRoundIds,
   seenIdsFor,
 } from './progress'
-import { BADGES, badgeProgress, evaluateBadges, highestHonorific, type BadgeDef } from './badges'
+import { BADGES, badgeProgress, evaluateBadges, highestHonorific, nextHonorificProgress, type BadgeDef } from './badges'
 import {
   loadAutoAdvance,
   loadBestScore,
@@ -78,6 +78,9 @@ import {
   loadUnlockedBadges,
   restoreAnswers,
   resetPlayProgress,
+  savePausedRound,
+  loadPausedRound,
+  clearPausedRoundStore,
   saveAutoAdvance,
   saveBestScore,
   saveCurrentOnly,
@@ -117,10 +120,19 @@ import { StatusScreen } from './StatusScreen'
 import { TournamentScreen } from './TournamentScreen'
 import { CustomChallenge } from './CustomChallenge'
 import { BodyScreen } from './BodyScreen'
-import { SuggestUpdate } from './SuggestUpdate'
+import { ShareGameButton, SuggestUpdate } from './SuggestUpdate'
 import { RankInsignia } from './RankInsignia'
 import { InfoTip } from './InfoTip'
-import { renderResultCard, shareResultCard } from './resultCard'
+import { renderResultCard, renderStoryCard, shareResultCard } from './resultCard'
+import { StructureScreen } from './StructureScreen'
+import { WhoAmIScreen } from './WhoAmIScreen'
+import { OrderScreen } from './OrderScreen'
+import { BigScreen } from './BigScreen'
+import { AlbumScreen } from './AlbumScreen'
+import { exportProgressCode, importProgressCode, parseProgressCode } from './backup'
+import { loadWelcomeDone, WelcomeSlides } from './Welcome'
+import { recordOfficialRates } from './difficulty'
+import { answerPoints, roundPoints, streakMultiplier } from './points'
 import {
   loadCalmTraining,
   loadConfirmExit,
@@ -297,7 +309,7 @@ const RULE_SECTIONS: Array<{
         text: 'اختر فئتين أو أكثر لتدخل شخصياتها كلها في الجولة نفسها.',
       },
       {
-        title: 'تحدّي الأخطاء',
+        title: 'مراجعة أغلاطك',
         text: 'راجع الشخصيات التي أخطأت فيها سابقاً في جولة قصيرة.',
       },
       {
@@ -401,7 +413,7 @@ const RULE_SECTIONS: Array<{
         text: 'تحقيق 100٪ في جولة فئة كاملة يمنح تاجاً ذهبياً بجانب تلك الفئة.',
       },
       {
-        title: 'تحدّي الأخطاء',
+        title: 'مراجعة أغلاطك',
         text: 'يعيد الشخصيات التي أخطأت فيها سابقاً حتى تراجعها. إن لم توجد أخطاء يبقى الزر متوقفاً.',
       },
       {
@@ -550,7 +562,9 @@ function App() {
   const [questions, setQuestions] = useState<QuizQuestion[]>([])
   const [index, setIndex] = useState(0)
   const [score, setScore] = useState(0)
+  const [points, setPoints] = useState(0)
   const [streak, setStreak] = useState(0)
+  const [welcomeOpen, setWelcomeOpen] = useState(() => !loadWelcomeDone())
   const [bestStreak, setBestStreak] = useState(0)
   const [answers, setAnswers] = useState<AnswerRecord[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -577,8 +591,8 @@ function App() {
   const [timerBonus, setTimerBonus] = useState(0)
   const [hintBonusPulse, setHintBonusPulse] = useState(false)
   const [resumeBonusPulse, setResumeBonusPulse] = useState(false)
-  const [pausedRound, setPausedRound] = useState<PausedRound | null>(null)
-  const [resumeBannerOpen, setResumeBannerOpen] = useState(false)
+  const [pausedRound, setPausedRound] = useState<PausedRound | null>(() => loadPausedRound<PausedRound>())
+  const [resumeBannerOpen, setResumeBannerOpen] = useState(() => Boolean(loadPausedRound<PausedRound>()))
   const [resumeBannerClosing, setResumeBannerClosing] = useState(false)
   const [autoAdvance, setAutoAdvance] = useState(() => loadAutoAdvance())
   const [currentOnly, setCurrentOnly] = useState(() => loadCurrentOnly())
@@ -778,9 +792,49 @@ function App() {
     if (screen !== 'quiz') return
     for (const offset of [0, 1, 2, 3]) {
       const upcoming = questions[index + offset]
-      if (upcoming) preloadPortrait(upcoming.official)
+      if (!upcoming) continue
+      preloadPortrait(upcoming.official)
+      for (const option of upcoming.options) preloadPortrait(option)
     }
   }, [screen, index, questions])
+
+  useEffect(() => {
+    const persist = () => {
+      if (screen !== 'quiz' || questions.length === 0) return
+      const snapshot = {
+        config,
+        questions,
+        index,
+        score,
+        streak,
+        bestStreak,
+        answers,
+        selectedId,
+        revealed,
+        timedOut,
+        hintOpen,
+        hintsLeft,
+        timeLeft,
+        timerBonus: timerBonusRef.current,
+        portraitReady,
+        timerElapsed: timerElapsedRef.current,
+        resumeBonusUsed: resumeBonusUsedRef.current,
+        answerElapsedMs: answerElapsedRef.current,
+        blitzLeftMs: readBlitzLeftMs(),
+        blitzBudgetMs: blitzBudgetMsRef.current,
+        blitzElapsedMs: blitzElapsedMsRef.current,
+        blurChallenge,
+        zoomChallenge,
+      }
+      savePausedRound(snapshot)
+    }
+    window.addEventListener('pagehide', persist)
+    document.addEventListener('visibilitychange', persist)
+    return () => {
+      window.removeEventListener('pagehide', persist)
+      document.removeEventListener('visibilitychange', persist)
+    }
+  }, [screen, questions, index, score, streak, bestStreak, answers, selectedId, revealed, timedOut, hintOpen, hintsLeft, timeLeft, portraitReady, blurChallenge, zoomChallenge, config])
 
   useEffect(() => {
     if (screen !== 'quiz' || revealed || !portraitReady || exitConfirmOpen) return
@@ -908,6 +962,7 @@ function App() {
 
   function clearPausedRound() {
     setPausedRound(null)
+    clearPausedRoundStore()
     setResumeBannerOpen(false)
     setResumeBannerClosing(false)
   }
@@ -1044,6 +1099,7 @@ function App() {
     if (prepared.playKind === 'mistakes' && loadMistakes().length === 0) return
     if (prepared.playKind === 'favorites' && loadFavorites().length === 0) return
     setPausedRound(null)
+    clearPausedRoundStore()
     if (resumeBannerOpen) setResumeBannerClosing(true)
     else setResumeBannerOpen(false)
     const built = buildSpecialQuestions(prepared)
@@ -1065,6 +1121,7 @@ function App() {
     setQuestions(built.questions)
     setIndex(0)
     setScore(0)
+    setPoints(0)
     setStreak(0)
     setBestStreak(0)
     setAnswers([])
@@ -1143,7 +1200,7 @@ function App() {
     stopTimer()
     const remaining = Math.max(0, timerSecondsRef.current + timerBonusRef.current - timerElapsedRef.current)
     setTimeLeft(remaining)
-    setPausedRound({
+    const snapshot = {
       config,
       questions,
       index,
@@ -1167,7 +1224,9 @@ function App() {
       blitzElapsedMs: blitzElapsedMsRef.current,
       blurChallenge,
       zoomChallenge,
-    })
+    }
+    setPausedRound(snapshot)
+    savePausedRound(snapshot)
     setResumeBannerClosing(false)
     setResumeBannerOpen(true)
     setFocusCategories(false)
@@ -1252,6 +1311,13 @@ function App() {
     setStreak(nextStreak)
     setBestStreak((prev) => Math.max(prev, nextStreak))
     if (correct) setScore((prev) => prev + 1 + streakBonus)
+    const gained = answerPoints({
+      correct: correct && !timeout,
+      responseMs,
+      budgetMs,
+      streakAfter: nextStreak,
+    })
+    if (gained > 0) setPoints((prev) => prev + gained)
     if (config.playKind === 'blitz' && correct) {
       blitzBudgetMsRef.current += 1000
       setBlitzLeftMs(readBlitzLeftMs())
@@ -1499,6 +1565,7 @@ function App() {
     const finishedBest = Math.max(bestStreak, roundStreak)
     afterFirstPaint(() => {
       if (total > 0) setPersonalStats(recordPersonalStats(roundAnswers, finishedBest))
+      recordOfficialRates(roundAnswers)
       if (finishedConfig.playKind !== 'survival' && finishedConfig.playKind !== 'blitz' && total > 0) {
         const stored = saveBestScore({
           score: finalScore,
@@ -1702,9 +1769,33 @@ function App() {
   }
 
   return (
-    <div className={`app-shell ${screenLeaving ? 'screen-leaving' : ''} ${screen === 'quiz' || screen === 'body' || screen === 'handoff' || screen === 'odd' || screen === 'map' || screen === 'status' || screen === 'tourney' || screen === 'custom' ? 'is-playing' : ''} ${screen === 'results' || screen === 'versus' ? 'is-results' : ''} ${bwPortraits ? 'portraits-bw' : ''}`}>
+    <div className={`app-shell ${screenLeaving ? 'screen-leaving' : ''} ${screen === 'quiz' || screen === 'body' || screen === 'handoff' || screen === 'odd' || screen === 'map' || screen === 'status' || screen === 'tourney' || screen === 'custom' || screen === 'structure' || screen === 'whoami' || screen === 'order' || screen === 'bigscreen' || screen === 'album' ? 'is-playing' : ''} ${screen === 'results' || screen === 'versus' ? 'is-results' : ''} ${bwPortraits ? 'portraits-bw' : ''}`}>
       <div className="pattern" aria-hidden="true" />
-      {screen === 'home' && <SiteHeader bestScore={bestScore} onOpenSettings={() => setSettingsOpen(true)} />}
+      {screen === 'home' && (
+        <SiteHeader
+          bestScore={bestScore}
+          darkMode={darkMode}
+          darkPalette={darkPalette}
+          soundOn={soundVolume > 0}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onToggleDark={() => {
+            setDarkMode((prev) => {
+              const next = !prev
+              saveDarkMode(next)
+              return next
+            })
+          }}
+          onChangeDarkPalette={(palette) => {
+            setDarkPalette(palette)
+            saveDarkPalette(palette)
+            if (!darkMode) {
+              setDarkMode(true)
+              saveDarkMode(true)
+            }
+          }}
+          onToggleSound={toggleMute}
+        />
+      )}
       {screen === 'home' && (
         <HomeScreen
           config={{ ...config, currentOnly }}
@@ -1717,6 +1808,34 @@ function App() {
           onOpenStats={() => setStatsOpen(true)}
           onOpenRanks={() => setRanksOpen(true)}
           badgeCount={unlockedBadges.length}
+          honorificProgress={nextHonorificProgress(unlockedBadges, personalDiscovery.seen)}
+          largeFont={largeFont}
+          onChangeFont={(large) => {
+            setLargeFont(large)
+            saveLargeFont(large)
+          }}
+          onOpenStructure={() => {
+            setPlayOrigin('extraModes')
+            setScreen('structure')
+          }}
+          onStartWhoAmI={() => {
+            setPlayOrigin('extraModes')
+            setScreen('whoami')
+          }}
+          onStartOrder={() => {
+            setPlayOrigin('extraModes')
+            setScreen('order')
+          }}
+          onStartBigScreen={() => {
+            setPlayOrigin('extraModes')
+            setScreen('bigscreen')
+          }}
+          onOpenAlbum={() => {
+            setPlayOrigin('extraModes')
+            setScreen('album')
+          }}
+          pausedRoundReady={Boolean(pausedRound)}
+          onResumePaused={resumePausedRound}
           calmTraining={calmTraining}
           onToggleCalm={() => {
             setCalmTraining((prev) => {
@@ -2061,6 +2180,12 @@ function App() {
         />
       )}
       {screen === 'status' && <StatusScreen onExit={returnFromPlay} onCorrect={awardSpecialXp} />}
+      {screen === 'structure' && <StructureScreen onExit={returnFromPlay} />}
+      {screen === 'whoami' && <WhoAmIScreen onExit={returnFromPlay} onCorrect={awardSpecialXp} />}
+      {screen === 'order' && <OrderScreen onExit={returnFromPlay} onCorrect={awardSpecialXp} />}
+      {screen === 'bigscreen' && <BigScreen onExit={returnFromPlay} />}
+      {screen === 'album' && <AlbumScreen onExit={returnFromPlay} />}
+      {welcomeOpen && screen === 'home' && <WelcomeSlides onDone={() => setWelcomeOpen(false)} />}
       {screen === 'body' && (
         <BodyScreen
           confirmExit={confirmExit}
@@ -2129,6 +2254,7 @@ function App() {
               setVersus({ ...versus, player: 2 })
               setIndex(0)
               setScore(0)
+              setPoints(0)
               setStreak(0)
               setBestStreak(0)
               setAnswers([])
@@ -2167,6 +2293,7 @@ function App() {
           index={index}
           total={questions.length}
           score={score}
+          points={points}
           streak={streak}
           timeLeft={timeLeft}
           timerBonus={timerBonus}
@@ -2234,6 +2361,8 @@ function App() {
           customChallenger={customChallenger}
           xp={xp}
           honorific={highestHonorific(unlockedBadges)}
+          honorificProgress={nextHonorificProgress(unlockedBadges, personalDiscovery.seen)}
+          points={points || roundPoints(answers, TIMER_SECONDS * 1000)}
           blitzBonus={blitzBonus}
           onOpenLeaderboard={() => setLeaderboardOpen(true)}
           onReplay={(next) => startRound(next, blurChallenge ? 'blur' : zoomChallenge ? 'zoom' : null)}
@@ -2247,12 +2376,7 @@ function App() {
           onChallenge={shareChallenge}
         />
       )}
-      {screen === 'home' && (
-        <>
-          <SuggestUpdate />
-          <SiteFooter />
-        </>
-      )}
+      {screen === 'home' && <SiteFooter />}
       {rulesOpen && <RulesModal onClose={() => setRulesOpen(false)} />}
       {searchOpen && <SearchModal onClose={() => setSearchOpen(false)} />}
       {badgesOpen && (
@@ -2436,7 +2560,65 @@ function App() {
   )
 }
 
-function SiteHeader({ bestScore, onOpenSettings }: { bestScore: BestScore | null; onOpenSettings: () => void }) {
+function SiteHeader({
+  bestScore,
+  darkMode,
+  darkPalette,
+  soundOn,
+  onOpenSettings,
+  onToggleDark,
+  onChangeDarkPalette,
+  onToggleSound,
+}: {
+  bestScore: BestScore | null
+  darkMode: boolean
+  darkPalette: DarkPalette
+  soundOn: boolean
+  onOpenSettings: () => void
+  onToggleDark: () => void
+  onChangeDarkPalette: (palette: DarkPalette) => void
+  onToggleSound: () => void
+}) {
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const holdTimer = useRef<number | null>(null)
+  const heldRef = useRef(false)
+  const themeRef = useRef<HTMLDivElement>(null)
+
+  function clearHold() {
+    if (holdTimer.current) {
+      window.clearTimeout(holdTimer.current)
+      holdTimer.current = null
+    }
+  }
+
+  function startHold() {
+    heldRef.current = false
+    clearHold()
+    holdTimer.current = window.setTimeout(() => {
+      holdTimer.current = null
+      heldRef.current = true
+      setPaletteOpen(true)
+    }, 420)
+  }
+
+  function endHold() {
+    clearHold()
+  }
+
+  useEffect(() => () => clearHold(), [])
+
+  useEffect(() => {
+    if (!paletteOpen) return
+    const onPointer = (event: PointerEvent) => {
+      const target = event.target
+      if (!(target instanceof Node)) return
+      if (themeRef.current?.contains(target)) return
+      setPaletteOpen(false)
+    }
+    window.addEventListener('pointerdown', onPointer)
+    return () => window.removeEventListener('pointerdown', onPointer)
+  }, [paletteOpen])
+
   return (
     <header className="site-header-wrap">
       <div className="site-credit-bar">
@@ -2452,13 +2634,70 @@ function SiteHeader({ bestScore, onOpenSettings }: { bestScore: BestScore | null
             @liuxnc
           </span>
         </a>
-        <span className="info-inline">
-          <button type="button" className="settings-btn" onClick={onOpenSettings}>
-            <SettingsIcon />
-            الإعدادات
+        <div className="header-quick">
+          <button
+            type="button"
+            className="header-icon-btn"
+            aria-pressed={soundOn}
+            aria-label={soundOn ? 'كتم صوت العود' : 'تشغيل صوت العود'}
+            onClick={onToggleSound}
+          >
+            {soundOn ? <SpeakerOnIcon /> : <SpeakerOffIcon />}
           </button>
-          <InfoTip text="تفتح إعدادات المظهر والخط والصوت والاهتزاز وترتيب الموسوعة ومسح الأخطاء وإعادة التقدّم." />
-        </span>
+          <div className="header-theme" ref={themeRef}>
+            <button
+              type="button"
+              className="header-icon-btn"
+              aria-pressed={darkMode}
+              aria-label={darkMode ? 'التبديل إلى الوضع الفاتح' : 'التبديل إلى الوضع الداكن'}
+              aria-haspopup="dialog"
+              aria-expanded={paletteOpen}
+              onPointerDown={startHold}
+              onPointerUp={endHold}
+              onPointerLeave={endHold}
+              onPointerCancel={endHold}
+              onClick={() => {
+                if (heldRef.current) {
+                  heldRef.current = false
+                  return
+                }
+                onToggleDark()
+              }}
+              onContextMenu={(event) => {
+                event.preventDefault()
+                setPaletteOpen(true)
+              }}
+            >
+              {darkMode ? <SunIcon /> : <MoonIcon />}
+              <span className="header-theme-chevron" aria-hidden="true">▾</span>
+            </button>
+            {paletteOpen && (
+              <div className="header-palette-pop" role="dialog" aria-label="لوحة الوضع الداكن">
+                {DARK_PALETTE_OPTIONS.map((palette) => (
+                  <button
+                    key={palette.id}
+                    type="button"
+                    className={darkPalette === palette.id && darkMode ? 'active' : ''}
+                    aria-pressed={darkPalette === palette.id && darkMode}
+                    onClick={() => {
+                      onChangeDarkPalette(palette.id)
+                      setPaletteOpen(false)
+                    }}
+                  >
+                    {palette.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <span className="info-inline">
+            <button type="button" className="settings-btn" onClick={onOpenSettings}>
+              <SettingsIcon />
+              الإعدادات
+            </button>
+            <InfoTip text="تفتح إعدادات المظهر والخط والصوت والاهتزاز وترتيب الموسوعة ومسح الأخطاء وإعادة التقدّم." />
+          </span>
+        </div>
       </div>
       <div className="site-header">
         <BrandLockup bestScore={bestScore} />
@@ -2467,10 +2706,65 @@ function SiteHeader({ bestScore, onOpenSettings }: { bestScore: BestScore | null
   )
 }
 
+function MoonIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="currentColor" d="M14.3 3.2a8.8 8.8 0 1 0 6.5 14.7 7.2 7.2 0 0 1-6.5-14.7z" />
+    </svg>
+  )
+}
+
+function SunIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="4.1" fill="currentColor" />
+      <path
+        fill="currentColor"
+        d="M11.1 2.4h1.8v2.6h-1.8zm0 16.6h1.8v2.6h-1.8zM2.4 11.1h2.6v1.8H2.4zm16.6 0h2.6v1.8h-2.6zM5.1 4.2l1.3-1.3 1.8 1.8-1.3 1.3zm10.7 10.7 1.3-1.3 1.8 1.8-1.3 1.3zM4.2 18.9l1.8-1.8 1.3 1.3-1.8 1.8zm10.7-10.7 1.8-1.8 1.3 1.3-1.8 1.8z"
+      />
+    </svg>
+  )
+}
+
+function SpeakerOnIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="currentColor" d="M4 9.2h3.1L12 5.4v13.2L7.1 14.8H4z" />
+      <path fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" d="M15.2 9.1a3.6 3.6 0 0 1 0 5.8M17.6 7a6.2 6.2 0 0 1 0 10" />
+    </svg>
+  )
+}
+
+function SpeakerOffIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="currentColor" d="M4 9.2h3.1L12 5.4v13.2L7.1 14.8H4z" />
+      <path fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" d="m15.2 9.2 5 5.6m0-5.6-5 5.6" />
+    </svg>
+  )
+}
+
 function SiteFooter() {
   return (
     <footer className="site-footer">
-      لعبة تفاعلية مستقلة للتعريف بالشخصيات العامة — ليست موقعاً حكومياً رسمياً
+      <div className="site-footer-card">
+        <div className="site-footer-brand">
+          <span className="site-footer-shield" aria-hidden="true">
+            <img src="/Syrian_logo_icon_gold.svg" alt="" width={36} height={28} />
+          </span>
+          <div className="site-footer-brand-copy">
+            <strong>وجوه الدولة</strong>
+            <span dir="ltr">FACES OF THE STATE</span>
+          </div>
+        </div>
+        <div className="site-footer-actions">
+          <ShareGameButton />
+          <SuggestUpdate />
+        </div>
+      </div>
+      <p className="site-footer-note">
+        لعبة تفاعلية مستقلة للتعريف بالشخصيات العامة — ليست موقعاً حكومياً رسمياً
+      </p>
     </footer>
   )
 }
@@ -2552,6 +2846,16 @@ function HomeScreen({
   onOpenStats,
   onOpenRanks,
   badgeCount,
+  honorificProgress,
+  largeFont,
+  onChangeFont,
+  onOpenStructure,
+  onStartWhoAmI,
+  onStartOrder,
+  onStartBigScreen,
+  onOpenAlbum,
+  pausedRoundReady,
+  onResumePaused,
   calmTraining,
   onToggleCalm,
   otherModesOpen,
@@ -2622,6 +2926,16 @@ function HomeScreen({
   onOpenBadges: () => void
   onOpenStats: () => void
   badgeCount: number
+  honorificProgress: { honorific: string; current: number; total: number }
+  largeFont: boolean
+  onChangeFont: (large: boolean) => void
+  onOpenStructure: () => void
+  onStartWhoAmI: () => void
+  onStartOrder: () => void
+  onStartBigScreen: () => void
+  onOpenAlbum: () => void
+  pausedRoundReady: boolean
+  onResumePaused: () => void
   calmTraining: boolean
   onToggleCalm: () => void
   onStartBlitz: () => void
@@ -2872,6 +3186,25 @@ function HomeScreen({
         </button>
       )}
 
+      <section className="honorific-progress" aria-label="التقدّم نحو اللقب التالي">
+        <div className="discovery-progress-copy">
+          <strong>اللقب التالي: {honorificProgress.honorific}</strong>
+          <span className="info-inline">
+            {honorificProgress.current}/{honorificProgress.total}
+            <InfoTip text="يعرض أقرب لقب دبلوماسي لم يُفتح بعد، مع التقدّم المحفوظ نحو شرطه." />
+          </span>
+        </div>
+        <div className="discovery-progress-track" aria-hidden="true">
+          <span style={{ width: `${Math.round((honorificProgress.current / Math.max(1, honorificProgress.total)) * 100)}%` }} />
+        </div>
+      </section>
+
+      {pausedRoundReady && (
+        <button type="button" className="custom-incoming" onClick={onResumePaused}>
+          كمّل جولتك
+        </button>
+      )}
+
       <section className="discovery-progress" aria-label="شريط التقدّم الشخصي">
         <div className="discovery-progress-copy">
           <strong>
@@ -2913,13 +3246,15 @@ function HomeScreen({
             aria-expanded={modesOpen}
             onClick={toggleModesPanel}
           >
+            <span className="mode-card-icon" aria-hidden="true">
+              <OtherModesIcon />
+            </span>
             <strong>أنماط أخرى</strong>
             <span>الأوضاع الخاصة</span>
           </button>
         </div>
-      </section>
-
-      <section className={`play-options ${optionsOpen ? 'is-open' : ''}`}>
+        <hr className="play-options-divider play-modes-divider" />
+        <div className={`play-options ${optionsOpen ? 'is-open' : ''}`}>
         <div className="play-options-toggle-row">
         <button
           type="button"
@@ -3048,6 +3383,7 @@ function HomeScreen({
             </section>
           </div>
         )}
+        </div>
       </section>
 
       {(modesReady || modesOpen || modesClosing || otherModesOpen) && (
@@ -3225,11 +3561,11 @@ function HomeScreen({
             </article>
             <article className={`special-card ${mistakesCount === 0 ? 'is-idle' : ''}`}>
               <span className="special-card-icon" aria-hidden="true">↺</span>
-              <strong>تحدّي الأخطاء</strong>
+              <strong>مراجعة أغلاطك</strong>
               <span>
                 {mistakesCount === 0
-                  ? 'لا أخطاء للمراجعة حالياً.'
-                  : `${mistakesCount} أخطاء في جولة قصيرة.`}
+                  ? 'لا أغلاط للمراجعة حالياً.'
+                  : `${mistakesCount} شخصيات أخطأت فيها، وتبقى حتى تجيبها صحيحة.`}
               </span>
               <div className="special-card-actions">
                 <button type="button" onClick={onStartMistakes} disabled={mistakesCount === 0}>
@@ -3241,6 +3577,38 @@ function HomeScreen({
           <hr className="play-options-divider" />
           <section className="special-modes-group">
             <h3>الخريطة</h3>
+            <article className="special-card">
+              <span className="special-card-icon" aria-hidden="true">☰</span>
+              <strong>الهيكل الحكومي</strong>
+              <span>شجرة تعليمية حسب الفئة من القائمة الموثّقة.</span>
+              <div className="special-card-actions">
+                <button type="button" onClick={onOpenStructure}>افتح</button>
+              </div>
+            </article>
+            <article className="special-card">
+              <span className="special-card-icon" aria-hidden="true">؟</span>
+              <strong>من أنا؟</strong>
+              <span>قرائن تظهر واحدة تلو الأخرى من البيانات الموثّقة.</span>
+              <div className="special-card-actions">
+                <button type="button" onClick={onStartWhoAmI}>ابدأ</button>
+              </div>
+            </article>
+            <article className="special-card">
+              <span className="special-card-icon" aria-hidden="true">↕</span>
+              <strong>رتّبهم حسب المنصب</strong>
+              <span>رتّب من 2 إلى 6 شخصيات حسب مستوى المنصب.</span>
+              <div className="special-card-actions">
+                <button type="button" onClick={onStartOrder}>ابدأ</button>
+              </div>
+            </article>
+            <article className="special-card">
+              <span className="special-card-icon" aria-hidden="true">▣</span>
+              <strong>ألبوم الشخصيات</strong>
+              <span>شبكة حسب الفئة: المكتشف يظهر، وغير المكتشف خانة فارغة.</span>
+              <div className="special-card-actions">
+                <button type="button" onClick={onOpenAlbum}>افتح</button>
+              </div>
+            </article>
             <article className="special-card">
               <span className="special-card-icon" aria-hidden="true">⌖</span>
               <strong>خمّن المحافظة</strong>
@@ -3275,6 +3643,14 @@ function HomeScreen({
               <span>لاعبان يتناوبان على الجوال نفسه.</span>
               <div className="special-card-actions">
                 <button type="button" onClick={onOpenVersus}>ابدأ</button>
+              </div>
+            </article>
+            <article className="special-card">
+              <span className="special-card-icon" aria-hidden="true">♛</span>
+              <strong>وضع الشاشة الكبيرة</strong>
+              <span>أسئلة كبيرة للتجمّعات، مع كشف الإجابة ولوحة فرق.</span>
+              <div className="special-card-actions">
+                <button type="button" onClick={onStartBigScreen}>ابدأ</button>
               </div>
             </article>
             <article className="special-card">
@@ -3502,6 +3878,16 @@ function HomeScreen({
             <button type="button" className="badges-btn" onClick={onOpenEncyclopedia}>
               الموسوعة
             </button>
+            <div className="more-font-row">
+              <span className="info-inline">
+                حجم الخط
+                <InfoTip text="يختار بين خط عادي وخط أكبر. يُحفظ الاختيار على هذا الجهاز." />
+              </span>
+              <div className="segmented" role="group" aria-label="حجم الخط">
+                <button type="button" className={!largeFont ? 'active' : ''} aria-pressed={!largeFont} onClick={() => onChangeFont(false)}>عادي</button>
+                <button type="button" className={largeFont ? 'active' : ''} aria-pressed={largeFont} onClick={() => onChangeFont(true)}>كبير</button>
+              </div>
+            </div>
             <p className="timer-note">
               {config.mode === 'type'
                 ? 'كتابة الاسم · 12 ثانية لكل صورة'
@@ -3746,6 +4132,17 @@ function RoleModeIcon() {
   )
 }
 
+function OtherModesIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="4" y="4" width="7" height="7" rx="1.6" />
+      <rect x="13" y="4" width="7" height="7" rx="1.6" />
+      <rect x="4" y="13" width="7" height="7" rx="1.6" />
+      <rect x="13" y="13" width="7" height="7" rx="1.6" />
+    </svg>
+  )
+}
+
 function HintControl({
   hint,
   hintOpen,
@@ -3885,6 +4282,7 @@ function QuizScreen({
   index,
   total,
   score,
+  points,
   streak,
   timeLeft,
   timerBonus,
@@ -3932,6 +4330,7 @@ function QuizScreen({
   index: number
   total: number
   score: number
+  points: number
   streak: number
   timeLeft: number
   timerBonus: number
@@ -4004,6 +4403,7 @@ function QuizScreen({
       ? 1 + 1.8 * Math.max(0, Math.min(1, timeLeft / timerBudget))
       : 1
   const [typedGuess, setTypedGuess] = useState('')
+  const [officialCardOpen, setOfficialCardOpen] = useState(false)
 
   return (
     <main className="quiz screen-enter">
@@ -4027,9 +4427,12 @@ function QuizScreen({
             {survival ? `سؤال ${index + 1}` : `${index + 1}/${total}`}
           </span>
           <span aria-hidden="true">·</span>
-          <span>{blitz ? `Score ${score}` : `النقاط ${score}`}</span>
+          <span>{blitz ? `Score ${score}` : `${score} صحيحة`}</span>
+          <span aria-hidden="true">·</span>
+          <span>{points} نقطة</span>
           <span aria-hidden="true">·</span>
           <span className={`streak ${streak > 1 ? 'hot' : ''}`}>🔥 {streak}</span>
+          {streakMultiplier(streak) > 1 && <span className="rapid-pill">×{streakMultiplier(streak)}</span>}
           {config.rapidChallenge && <span className="rapid-pill">تحدّي سريع ⚡</span>}
           {survival && !livesMode && <span className="rapid-pill">حياة واحدة</span>}
           {livesMode && (
@@ -4040,7 +4443,7 @@ function QuizScreen({
             </span>
           )}
           {config.playKind === 'daily' && <span className="rapid-pill">تحدّي اليوم</span>}
-          {config.playKind === 'mistakes' && <span className="rapid-pill">تحدّي الأخطاء</span>}
+          {config.playKind === 'mistakes' && <span className="rapid-pill">مراجعة أغلاطك</span>}
           {config.playKind === 'favorites' && <span className="rapid-pill">مراجعة المفضلة</span>}
           {config.playKind === 'friend' && <span className="rapid-pill">تحدّي صديق</span>}
           {config.playKind === 'custom' && (
@@ -4097,7 +4500,12 @@ function QuizScreen({
           />
           {photoMode ? (
             <>
-              <article className="portrait-card photo-card">
+              <article
+                className="portrait-card photo-card"
+                onClick={() => {
+                  if (revealed) setOfficialCardOpen(true)
+                }}
+              >
                 <QuizPortrait
                   key={official.id}
                   official={official}
@@ -4292,7 +4700,22 @@ function QuizScreen({
               <span className="quick-info">مكافأة السلسلة +1</span>
             )}
             {official.isFormer && <span className="former-badge">منصب سابق</span>}
+            {revealed && (
+              <button type="button" className="text-btn" onClick={() => setOfficialCardOpen(true)}>
+                بطاقة الشخصية
+              </button>
+            )}
           </p>
+          {officialCardOpen && (
+            <div className="official-mini-card">
+              <strong>{official.name}</strong>
+              <span>{official.title}</span>
+              <span>
+                {official.categoryLabel}
+                {official.governorate ? ` · ${official.governorate}` : ''}
+              </span>
+            </div>
+          )}
           {calmTraining && !answeredCorrectly && (
             <button type="button" className="results-home-btn" onClick={onRetryCalm}>
               حاول مرة أخرى
@@ -4327,6 +4750,8 @@ function ResultsScreen({
   customChallenger,
   xp,
   honorific,
+  honorificProgress,
+  points,
   blitzBonus,
   onOpenLeaderboard,
   onReplay,
@@ -4349,6 +4774,8 @@ function ResultsScreen({
   customChallenger: string | null
   xp: number
   honorific: string | null
+  honorificProgress: { honorific: string; current: number; total: number }
+  points: number
   blitzBonus: number
   onOpenLeaderboard: () => void
   onReplay: (config: GameConfig) => void
@@ -4391,7 +4818,7 @@ function ResultsScreen({
         config.playKind === 'survival' ? 'حياة واحدة' : '',
         config.playKind === 'lives' ? '3 أرواح' : '',
         config.playKind === 'custom' ? 'تحدٍّ خاص' : '',
-        config.playKind === 'mistakes' ? 'تحدّي الأخطاء' : '',
+        config.playKind === 'mistakes' ? 'مراجعة أغلاطك' : '',
         config.playKind === 'favorites' ? 'مراجعة المفضلة' : '',
         config.playKind === 'friend' ? 'تحدّي صديق' : '',
         config.playKind === 'blitz' ? 'سباق الزمن 60 ثانية' : '',
@@ -4405,6 +4832,26 @@ function ResultsScreen({
     () => [...answers.filter((item) => !item.correct), ...answers.filter((item) => item.correct)],
     [answers],
   )
+
+  function makeStoryCard() {
+    setCardError('')
+    void renderStoryCard({
+      config,
+      answers,
+      bestStreak,
+      score: blitz ? blitzScore : score,
+      total,
+      accuracy,
+      playerRank: { id: playerRank.id, title: playerRank.title, tier: playerRank.tier },
+    })
+      .then((blob) => {
+        if (cardUrl) URL.revokeObjectURL(cardUrl)
+        setCardBlob(blob)
+        setCardUrl(URL.createObjectURL(blob))
+        setShareOpen(false)
+      })
+      .catch(() => setCardError('تعذّر إنشاء صورة القصة'))
+  }
 
   function makeResultCard() {
     setCardError('')
@@ -4455,6 +4902,12 @@ function ResultsScreen({
             </>
           )}
         </p>
+        {!survival && !blitz && (
+          <p className="results-points info-inline">
+            {points} نقطة
+            <InfoTip text="النقاط تُحسب من صحة الإجابة وسرعتها ومضاعف السلسلة. عدد الإجابات الصحيحة يبقى ظاهراً كما هو." />
+          </p>
+        )}
         <p className="subtitle">
           {survival
             ? config.playKind === 'lives'
@@ -4471,9 +4924,16 @@ function ResultsScreen({
             )}
         </p>
         {friendTarget && (
-          <p className="hint-line">
-            صديقك: {friendTarget.score}/{friendTarget.total} · أنت: {score}/{total}
-          </p>
+          <div className="friend-compare" aria-label="مقارنة التحدّي">
+            <article>
+              <span>صديقك</span>
+              <strong>{friendTarget.score}/{friendTarget.total}</strong>
+            </article>
+            <article>
+              <span>أنت</span>
+              <strong>{score}/{total}</strong>
+            </article>
+          </div>
         )}
         {customChallenger && (
           <p className="hint-line">تحدّي {customChallenger} · {total} شخصيات مختارة</p>
@@ -4490,6 +4950,18 @@ function ResultsScreen({
           <InfoTip text="رتبتك الحالية من مجموع الإجابات الصحيحة المحفوظ. كل رتبة بعد رقيب تبدأ كل 25 إجابة صحيحة، حتى فريق عند 325." />
         </div>
         {honorific && <p className="results-honorific">{honorific}</p>}
+        <div className="honorific-progress results-honorific-progress">
+          <div className="discovery-progress-copy">
+            <strong>اللقب التالي: {honorificProgress.honorific}</strong>
+            <span className="info-inline">
+              {honorificProgress.current}/{honorificProgress.total}
+              <InfoTip text="يعرض أقرب لقب دبلوماسي لم يُفتح بعد، مع التقدّم المحفوظ نحو شرطه." />
+            </span>
+          </div>
+          <div className="discovery-progress-track" aria-hidden="true">
+            <span style={{ width: `${Math.round((honorificProgress.current / Math.max(1, honorificProgress.total)) * 100)}%` }} />
+          </div>
+        </div>
         <div className="speed-strip results-speed-row" aria-label="سرعة الإجابة">
           <span>
             <em className="info-inline">أسرع إجابة<InfoTip text="أسرع زمن إجابة بين الأسئلة التي أُجيب عنها، دون احتساب التخطي أو انتهاء الوقت." /></em>
@@ -4635,6 +5107,11 @@ function ResultsScreen({
               <button type="button" className="share-sheet-item" onClick={makeResultCard}>
                 <span className="share-sheet-ic"><ImageIcon /></span>
                 <span>النتيجة كصورة</span>
+                <span className="share-sheet-chev" aria-hidden="true">‹</span>
+              </button>
+              <button type="button" className="share-sheet-item" onClick={makeStoryCard}>
+                <span className="share-sheet-ic"><ImageIcon /></span>
+                <span>صورة قصة 1080×1920</span>
                 <span className="share-sheet-chev" aria-hidden="true">‹</span>
               </button>
             </div>
@@ -4956,7 +5433,7 @@ function ResumeRoundBanner({
       aria-live="polite"
     >
       <div className="resume-banner-row">
-        <p className="resume-banner-label">تقدر ترجع لجولتك</p>
+        <p className="resume-banner-label">كمّل جولتك</p>
         <button
           type="button"
           className="resume-banner-btn"
@@ -5171,6 +5648,70 @@ function BadgesModal({
   )
 }
 
+function BackupControls() {
+  const [code, setCode] = useState('')
+  const [note, setNote] = useState('')
+  const [pending, setPending] = useState<Record<string, string> | null>(null)
+
+  return (
+    <div className="backup-box">
+      <button
+        type="button"
+        className="ghost-btn"
+        onClick={() => {
+          const next = exportProgressCode()
+          setCode(next)
+          void navigator.clipboard.writeText(next).then(
+            () => setNote('نسخنا رمز التقدّم'),
+            () => setNote('انسخ الرمز يدوياً من الخانة'),
+          )
+        }}
+      >
+        تصدير الرمز
+      </button>
+      <textarea
+        value={code}
+        onChange={(event) => setCode(event.target.value)}
+        placeholder="الصق رمز التقدّم هنا"
+        rows={3}
+      />
+      <button
+        type="button"
+        className="ghost-btn"
+        onClick={() => {
+          const parsed = parseProgressCode(code)
+          if (!parsed) {
+            setNote('الرمز غير صالح')
+            return
+          }
+          setPending(parsed)
+        }}
+      >
+        استيراد الرمز
+      </button>
+      {note && <p className="settings-help">{note}</p>}
+      {pending && (
+        <div className="backup-confirm">
+          <p>هل تريد استبدال تقدّم هذا الجهاز بالرمز المستورد؟</p>
+          <button
+            type="button"
+            className="primary-btn"
+            onClick={() => {
+              importProgressCode(pending)
+              window.location.reload()
+            }}
+          >
+            نعم، استبدل التقدّم
+          </button>
+          <button type="button" className="ghost-btn" onClick={() => setPending(null)}>
+            إلغاء
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function SettingsModal({
   darkMode,
   darkPalette,
@@ -5367,6 +5908,15 @@ function SettingsModal({
             <button type="button" className="reset-progress-btn" onClick={onClearMistakesRequest}>
               مسح سجل الأخطاء فقط
             </button>
+          </section>
+          <hr className="settings-divider" />
+          <section className="settings-section">
+            <h3 className="info-inline">
+              نسخة احتياطية للتقدّم
+              <InfoTip text="تصدّر الإحصاءات والأوسمة والاكتشاف والإعدادات كرمز يمكن نسخه. الاستيراد يستبدل تقدّم هذا الجهاز بعد التأكيد." />
+            </h3>
+            <p className="settings-help">انسخ الرمز واحفظه، أو الصق رمزاً من جهاز آخر. لا يوجد تسجيل دخول.</p>
+            <BackupControls />
           </section>
           <hr className="settings-divider" />
           <section className="settings-section">
@@ -5597,6 +6147,27 @@ function FriendChallengeModal({
   )
 }
 
+function SpeedSparkline({ values }: { values: number[] }) {
+  if (values.length < 2) {
+    return <p className="stats-bar-note">العب جولتين على الأقل لرسم اتجاه السرعة.</p>
+  }
+  const max = Math.max(...values)
+  const min = Math.min(...values)
+  const span = Math.max(1, max - min)
+  const points = values
+    .map((value, index) => {
+      const x = (index / (values.length - 1)) * 100
+      const y = 28 - ((value - min) / span) * 22
+      return `${x},${y}`
+    })
+    .join(' ')
+  return (
+    <svg className="speed-sparkline" viewBox="0 0 100 32" role="img" aria-label="اتجاه متوسط السرعة">
+      <polyline fill="none" stroke="#b9a779" strokeWidth="2" points={points} />
+    </svg>
+  )
+}
+
 function StatsModal({
   stats,
   xp,
@@ -5723,6 +6294,11 @@ function StatsModal({
                 <strong>{formatSpeed(stats.slowestMs)}</strong>
               </article>
             </div>
+            <h3 className="info-inline">
+              اتجاه السرعة في الجولات الأخيرة
+              <InfoTip text="كل نقطة متوسط سرعة الإجابات الصحيحة في جولة حديثة. الخط الأبسط يعني ثباتاً أكبر." />
+            </h3>
+            <SpeedSparkline values={stats.recentSpeedMs ?? []} />
             <h3>سجل الفئات</h3>
             <ul className="stats-log">
               {categories.map((category) => {

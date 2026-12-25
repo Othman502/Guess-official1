@@ -68,5 +68,10 @@ function governorateFromTitle(title: string): string | undefined {
 /** Single import point for the officials dataset so it can grow without touching game UI. */
 export const officials: Official[] = officialsData.map((official) => {
   const governorate = governorateFromTitle(official.title)
-  return governorate ? { ...official, governorate } : official
+  const addedAt = typeof (official as { addedAt?: unknown }).addedAt === 'string' ? (official as { addedAt: string }).addedAt : null
+  return {
+    ...official,
+    addedAt,
+    ...(governorate ? { governorate } : {}),
+  }
 })

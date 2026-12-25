@@ -295,6 +295,7 @@ export interface PersonalStats {
   speedCount: number
   bestStreak: number
   categories: Partial<Record<CategoryId, CategoryStat>>
+  recentSpeedMs: number[]
 }
 
 const EMPTY_STATS: PersonalStats = {
@@ -307,6 +308,7 @@ const EMPTY_STATS: PersonalStats = {
   speedCount: 0,
   bestStreak: 0,
   categories: {},
+  recentSpeedMs: [],
 }
 
 function readJson<T>(key: string, fallback: T): T {
@@ -401,7 +403,7 @@ export function renameLeaderboardEntry(id: string, name: string, duration: 60 = 
 
 export function loadPersonalStats(): PersonalStats {
   const parsed = readJson<PersonalStats>(STATS_KEY, EMPTY_STATS)
-  if (!parsed || typeof parsed.rounds !== 'number') return { ...EMPTY_STATS, categories: {} }
+  if (!parsed || typeof parsed.rounds !== 'number') return { ...EMPTY_STATS, categories: {}, recentSpeedMs: [] }
   return {
     rounds: parsed.rounds || 0,
     answered: parsed.answered || 0,
@@ -412,6 +414,9 @@ export function loadPersonalStats(): PersonalStats {
     speedCount: typeof parsed.speedCount === 'number' && parsed.speedCount > 0 ? Math.floor(parsed.speedCount) : 0,
     bestStreak: parsed.bestStreak || 0,
     categories: parsed.categories ?? {},
+    recentSpeedMs: Array.isArray(parsed.recentSpeedMs)
+      ? parsed.recentSpeedMs.filter((value) => typeof value === 'number' && value > 0).slice(-8)
+      : [],
   }
 }
 
@@ -440,6 +445,13 @@ export function recordPersonalStats(answers: AnswerRecord[], bestStreak: number)
     }
   }
   next.bestStreak = Math.max(next.bestStreak, bestStreak)
+  const timed = answers.filter((answer) => answer.correct && answer.responseMs != null)
+  if (timed.length > 0) {
+    const average = Math.round(timed.reduce((sum, answer) => sum + (answer.responseMs ?? 0), 0) / timed.length)
+    next.recentSpeedMs = [...(current.recentSpeedMs ?? []), average].slice(-8)
+  } else {
+    next.recentSpeedMs = current.recentSpeedMs ?? []
+  }
   writeJson(STATS_KEY, next)
   return next
 }
