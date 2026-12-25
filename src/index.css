@@ -132,6 +132,8 @@ button {
 .site-header-wrap {
   width: min(980px, calc(100% - 20px));
   margin: 8px auto 0;
+  padding-top: calc(constant(safe-area-inset-top) + 12px);
+  padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
 }
 
 .site-credit-bar {
@@ -486,7 +488,7 @@ button {
 
 .home {
   padding-top: 8px;
-  padding-bottom: 92px;
+  padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px));
 }
 
 .hero-card,
@@ -1052,7 +1054,7 @@ h3,
   bottom: 0;
   z-index: 3;
   margin-top: 12px;
-  padding: 10px 0 12px;
+  padding: 10px 0 calc(12px + env(safe-area-inset-bottom, 0px));
   background: linear-gradient(to top, var(--ivory) 72%, rgba(237, 235, 224, 0));
 }
 
@@ -1835,7 +1837,8 @@ html.theme-dark .zoom-levels button.active {
 
 .resume-banner {
   position: fixed;
-  top: max(12px, env(safe-area-inset-top));
+  top: calc(constant(safe-area-inset-top) + 12px);
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
   left: 50%;
   z-index: 1000;
   width: min(92vw, 420px);
@@ -2277,6 +2280,8 @@ html.theme-dark .zoom-levels button.active {
     height: 100dvh;
     max-height: 100dvh;
     padding: 6px 0 8px;
+    padding-top: calc(constant(safe-area-inset-top) + 12px);
+    padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
     overflow: hidden;
     overflow-x: hidden;
     gap: 0;
@@ -2388,7 +2393,7 @@ html.theme-dark .zoom-levels button.active {
   }
 
   .home {
-    padding-bottom: 108px;
+    padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -2586,6 +2591,8 @@ html.theme-dark .zoom-levels button.active {
   display: grid;
   place-items: center;
   padding: 16px;
+  padding-top: calc(constant(safe-area-inset-top) + 12px);
+  padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
   background: rgba(38, 15, 20, 0.5);
   animation: fade-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -3218,7 +3225,9 @@ html.theme-dark .zoom-levels button.active {
   flex-direction: column;
   justify-content: flex-start;
   gap: 8px;
-  padding: max(10px, env(safe-area-inset-top)) 14px max(10px, env(safe-area-inset-bottom));
+  padding: 10px 14px max(10px, env(safe-area-inset-bottom));
+  padding-top: calc(constant(safe-area-inset-top) + 12px);
+  padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
   min-height: 0;
   flex: 1;
 }
@@ -4022,7 +4031,8 @@ html.theme-dark .zoom-levels button.active {
 
 .badge-toast {
   position: fixed;
-  top: max(12px, env(safe-area-inset-top));
+  top: calc(constant(safe-area-inset-top) + 12px);
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 40;
@@ -4468,7 +4478,9 @@ html.theme-dark .roster-copy span {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: max(8px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom));
+  padding: 8px 10px max(8px, env(safe-area-inset-bottom));
+  padding-top: calc(constant(safe-area-inset-top) + 12px);
+  padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
 }
 
 .handoff-screen {
@@ -4956,6 +4968,8 @@ html.theme-dark .favorite-btn.is-on {
   margin: 0 auto;
   min-height: 100dvh;
   padding: 10px 12px 16px;
+  padding-top: calc(constant(safe-area-inset-top) + 12px);
+  padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -8626,7 +8640,8 @@ html.theme-dark .big-scoreboard button.is-turn {
     height: 100dvh;
     max-height: 100dvh;
     overflow: hidden;
-    padding-top: max(8px, env(safe-area-inset-top));
+    padding-top: calc(constant(safe-area-inset-top) + 12px);
+    padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
     padding-bottom: max(8px, env(safe-area-inset-bottom));
   }
 
@@ -8841,5 +8856,51 @@ html.theme-dark .other-modes-wrap:has(.other-modes-toggle.is-open) .mode-help-bt
 
   .encyclopedia-list {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* iOS PWA: keep the status bar / Dynamic Island off every top chrome row. */
+.site-header-wrap,
+.quiz,
+.special-play,
+.results,
+.handoff-screen,
+.favorites-empty,
+.app-shell.is-playing .quiz,
+.app-shell.is-playing .special-play {
+  padding-top: calc(constant(safe-area-inset-top) + 12px);
+  padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
+}
+
+.rules-backdrop,
+.search-backdrop,
+.replay-backdrop,
+.welcome-backdrop,
+.mode-help-backdrop,
+.structure-card-backdrop,
+.shot-view {
+  padding-top: calc(constant(safe-area-inset-top) + 12px);
+  padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
+}
+
+.resume-banner,
+.badge-toast {
+  top: calc(constant(safe-area-inset-top) + 12px);
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+}
+
+.home {
+  padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 720px) {
+  .home {
+    padding-bottom: 16px;
+  }
+}
+
+@media (min-width: 768px) {
+  .home {
+    padding-bottom: max(28px, env(safe-area-inset-bottom));
   }
 }
