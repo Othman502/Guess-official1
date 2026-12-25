@@ -1,4 +1,4 @@
-const CACHE = 'wujuh-aldawla-v5'
+const CACHE = 'wujuh-aldawla-v6'
 const SHELL = [
   '/',
   '/index.html',
@@ -26,54 +26,133 @@ const SHELL = [
   '/sounds/silent.wav',
 ]
 
-async function cacheUrls(cache, urls) {
-  await Promise.all(
-    urls.map(async (url) => {
-      try {
-        const response = await fetch(url, { cache: 'reload' })
-        if (response.ok) await cache.put(url, response)
-      } catch {
-        // A missing optional asset should not block the rest of the offline cache.
-      }
-    }),
-  )
+let precacheStopped = false
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-async function precacheApp(cache) {
-  await cacheUrls(cache, SHELL)
-  try {
-    const imagesResponse = await fetch('/precache-images.json', { cache: 'reload' })
-    const images = await imagesResponse.json()
-    if (Array.isArray(images)) await cacheUrls(cache, images)
-  } catch {
-    // Portraits can still be cached on the first successful image request.
-  }
-  try {
-    const assetsResponse = await fetch('/precache-assets.json', { cache: 'reload' })
-    if (assetsResponse.ok) {
-      const assets = await assetsResponse.json()
-      if (Array.isArray(assets)) await cacheUrls(cache, assets)
+function isRateLimited(response) {
+  return response.status === 429 || response.status >= 500
+}
+
+async function oldCacheNames() {
+  const keys = await caches.keys()
+  return keys.filter((key) => key.startsWith('wujuh-aldawla-') && key !== CACHE)
+}
+
+async function copyFromOldCaches(cache, urls) {
+  const oldNames = await oldCacheNames()
+  for (const url of urls) {
+    if (await cache.match(url)) continue
+    for (const name of oldNames) {
+      const previous = await caches.open(name)
+      const hit = (await previous.match(url)) || (await previous.match(new URL(url, self.location.origin).pathname))
+      if (hit) {
+        await cache.put(url, hit.clone())
+        break
+      }
     }
-  } catch {
-    // Dev builds may not ship a hashed asset list.
   }
+}
+
+async function fetchMissing(cache, urls) {
+  const missing = []
+  for (const url of urls) {
+    if (!(await cache.match(url))) missing.push(url)
+  }
+  for (let index = 0; index < missing.length; index += 3) {
+    if (precacheStopped) return
+    const batch = missing.slice(index, index + 3)
+    await Promise.all(
+      batch.map(async (url) => {
+        if (precacheStopped) return
+        try {
+          const response = await fetch(url)
+          if (isRateLimited(response)) {
+            precacheStopped = true
+            return
+          }
+          if (response.ok) await cache.put(url, response.clone())
+        } catch {
+          // Runtime cache-first can fill this later.
+        }
+      }),
+    )
+    if (index + 3 < missing.length && !precacheStopped) await sleep(150)
+  }
+}
+
+async function readJsonList(cache, url) {
+  const cached = await cache.match(url)
+  if (cached) {
+    try {
+      const data = await cached.clone().json()
+      return Array.isArray(data) ? data : []
+    } catch {
+      return []
+    }
+  }
+  if (precacheStopped) return []
   try {
-    const page = await fetch('/index.html', { cache: 'reload' })
-    const html = await page.clone().text()
-    await cache.put('/index.html', page.clone())
-    await cache.put('/', page)
-    const hashed = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((match) => match[1])
-    if (hashed.length) await cacheUrls(cache, hashed)
+    const response = await fetch(url)
+    if (isRateLimited(response)) {
+      precacheStopped = true
+      return []
+    }
+    if (!response.ok) return []
+    await cache.put(url, response.clone())
+    const data = await response.json()
+    return Array.isArray(data) ? data : []
   } catch {
-    // Navigation fallback still uses whatever shell was cached.
+    return []
   }
+}
+
+async function currentHashedAssets(cache) {
+  const listed = await readJsonList(cache, '/precache-assets.json')
+  const hashed = listed.filter((url) => typeof url === 'string' && url.startsWith('/assets/'))
+  const page = (await cache.match('/index.html')) || (await cache.match('/'))
+  if (!page) return hashed
+  try {
+    const html = await page.clone().text()
+    const fromHtml = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((match) => match[1])
+    return [...new Set([...hashed, ...fromHtml])]
+  } catch {
+    return hashed
+  }
+}
+
+async function precacheInstall(cache) {
+  const portraits = await readJsonList(cache, '/precache-images.json')
+  await copyFromOldCaches(cache, [...SHELL, ...portraits])
+  await fetchMissing(cache, SHELL)
+  const assets = await currentHashedAssets(cache)
+  await copyFromOldCaches(cache, assets)
+  await fetchMissing(cache, assets)
+  const page = (await cache.match('/index.html')) || (await cache.match('/'))
+  if (page) {
+    await cache.put('/index.html', page.clone())
+    await cache.put('/', page.clone())
+  }
+}
+
+async function warmPortraits() {
+  const cache = await caches.open(CACHE)
+  const portraits = await readJsonList(cache, '/precache-images.json')
+  await copyFromOldCaches(cache, portraits)
+  await fetchMissing(cache, portraits)
 }
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
-      const cache = await caches.open(CACHE)
-      await precacheApp(cache)
+      try {
+        const cache = await caches.open(CACHE)
+        await precacheInstall(cache)
+      } catch {
+        // A partial cache must not block install or the next navigation.
+      }
       await self.skipWaiting()
     })(),
   )
@@ -82,9 +161,17 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
+      try {
+        const cache = await caches.open(CACHE)
+        const portraits = await readJsonList(cache, '/precache-images.json')
+        await copyFromOldCaches(cache, portraits)
+      } catch {
+        // Portrait copy is best-effort before old caches are removed.
+      }
       const keys = await caches.keys()
       await Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)))
       await self.clients.claim()
+      void warmPortraits()
     })(),
   )
 })
@@ -122,19 +209,20 @@ self.addEventListener('fetch', (event) => {
       const cached = (await cache.match(event.request)) || (await cache.match(url.pathname))
 
       if (event.request.mode === 'navigate') {
-        if (cached) return cached
         try {
           const fresh = await fetch(event.request)
           if (fresh.ok) {
             cache.put(event.request, fresh.clone())
             cache.put('/index.html', fresh.clone())
+            cache.put('/', fresh.clone())
+            return fresh
           }
-          return fresh
         } catch {
-          const fallback = (await cache.match('/index.html')) || (await cache.match('/'))
-          if (fallback) return fallback
-          throw new Error('offline')
+          // Fall through to the cached page.
         }
+        const fallback = cached || (await cache.match('/index.html')) || (await cache.match('/'))
+        if (fallback) return fallback
+        throw new Error('offline')
       }
 
       if (cached && isCacheFirst(url)) return cached
@@ -142,6 +230,7 @@ self.addEventListener('fetch', (event) => {
       try {
         const fresh = await fetch(event.request)
         if (fresh.ok) cache.put(event.request, fresh.clone())
+        if (!fresh.ok && cached) return cached
         return fresh
       } catch {
         if (cached) return cached
