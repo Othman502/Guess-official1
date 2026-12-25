@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { CATEGORY_PILL_LABELS, officials, photoUrl, PLAYABLE_CATEGORIES, shuffle } from './game'
+import { CATEGORY_PILL_LABELS, displayName, officials, photoUrl, PLAYABLE_CATEGORIES, shuffle } from './game'
 import { playCorrect, playWrong } from './utils/sound'
 import type { CategoryId, Official } from './types'
 
@@ -108,7 +108,7 @@ export function OddScreen({
             <div className="special-play-feedback">
               <p>الفئة المشتركة: {CATEGORY_PILL_LABELS[question.shared]}</p>
               <p>
-                الدخيل: {odd.name} · {CATEGORY_PILL_LABELS[odd.category]} · {odd.title}
+                الدخيل: {displayName(odd)} · {CATEGORY_PILL_LABELS[odd.category]} · {odd.title}
               </p>
               <button type="button" className="primary-btn" onClick={next}>
                 {index + 1 >= ROUND_COUNT ? 'عرض النتيجة' : 'السؤال التالي'}

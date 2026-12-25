@@ -1,17 +1,23 @@
-const ATTACK_SECONDS = 0.006
-const HARMONICS = [
-  { ratio: 1, gain: 0.55, decayBoost: 0 },
-  { ratio: 2, gain: 0.3, decayBoost: 4 },
-  { ratio: 3, gain: 0.18, decayBoost: 8 },
-  { ratio: 4, gain: 0.09, decayBoost: 12 },
-] as const
+const SOUND_FILES = {
+  correct: '/sounds/correct.wav',
+  wrong: '/sounds/wrong.wav',
+  tick: '/sounds/tick.wav',
+  timeout: '/sounds/timeout.wav',
+  promotion: '/sounds/promotion.wav',
+  badge: '/sounds/badge.wav',
+  tap: '/sounds/tap.wav',
+  silent: '/sounds/silent.wav',
+} as const
 
+type SoundName = keyof typeof SOUND_FILES
 type AudioContextCtor = typeof AudioContext
 
 let audioContext: AudioContext | null = null
 let soundEnabled = true
 let soundGain = 0.6
 let unlockBound = false
+let unlocked = false
+const players = new Map<SoundName, HTMLAudioElement>()
 
 function contextConstructor(): AudioContextCtor | null {
   if (typeof window === 'undefined') return null
@@ -26,115 +32,183 @@ function getAudioContext(): AudioContext | null {
   return audioContext
 }
 
+function setPlaybackSession() {
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+  if (!session) return
+  try {
+    session.type = 'playback'
+  } catch {
+    // Older WebKit builds ignore the playback session hint.
+  }
+}
+
+function player(name: SoundName): HTMLAudioElement | null {
+  if (typeof Audio === 'undefined') return null
+  const existing = players.get(name)
+  if (existing) return existing
+  const audio = new Audio(SOUND_FILES[name])
+  audio.preload = 'auto'
+  audio.setAttribute('playsinline', 'true')
+  players.set(name, audio)
+  return audio
+}
+
+function applyElementVolume(audio: HTMLAudioElement) {
+  audio.volume = Math.max(0, Math.min(1, soundGain))
+  audio.muted = !soundEnabled || soundGain <= 0
+}
+
+export function preloadSounds() {
+  for (const name of Object.keys(SOUND_FILES) as SoundName[]) {
+    const audio = player(name)
+    if (!audio) continue
+    applyElementVolume(audio)
+    try {
+      audio.load()
+    } catch {
+      // Preload is best-effort until the first gesture.
+    }
+  }
+}
+
 export function setSoundEnabled(enabled: boolean) {
   soundEnabled = enabled
+  for (const audio of players.values()) applyElementVolume(audio)
 }
 
 export function setSoundGain(gain: number) {
   soundGain = Math.max(0, Math.min(1, gain))
   soundEnabled = soundGain > 0
+  for (const audio of players.values()) applyElementVolume(audio)
 }
 
 export function isSoundEnabled() {
   return soundEnabled
 }
 
-export async function unlockAudio(): Promise<void> {
+async function resumeContext() {
   const ctx = getAudioContext()
   if (!ctx) return
-  if (ctx.state === 'suspended') {
+  if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
     try {
       await ctx.resume()
     } catch {
-      return
+      // A later gesture can resume the context.
     }
   }
-  try {
-    const buffer = ctx.createBuffer(1, 1, ctx.sampleRate)
-    const source = ctx.createBufferSource()
-    source.buffer = buffer
-    source.connect(ctx.destination)
-    source.start(0)
-  } catch {
-    // A blocked context stays silent until the next user gesture.
+}
+
+export async function unlockAudio(): Promise<void> {
+  setPlaybackSession()
+  preloadSounds()
+  const ctx = getAudioContext()
+  if (ctx) {
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+      try {
+        await ctx.resume()
+      } catch {
+        // Keep trying on the next gesture.
+      }
+    }
+    try {
+      const buffer = ctx.createBuffer(1, 1, ctx.sampleRate)
+      const source = ctx.createBufferSource()
+      source.buffer = buffer
+      source.connect(ctx.destination)
+      source.start(0)
+    } catch {
+      // Silent buffer unlock is optional when HTML audio is available.
+    }
   }
+  const silent = player('silent')
+  if (silent) {
+    try {
+      silent.muted = true
+      await silent.play()
+      silent.pause()
+      silent.currentTime = 0
+      silent.muted = !soundEnabled
+      unlocked = true
+    } catch {
+      // iOS may still require the gesture that called unlockAudio.
+    }
+  }
+}
+
+function resumeIfNeeded() {
+  if (document.visibilityState === 'hidden') return
+  void resumeContext()
+  if (unlocked) void unlockAudio()
 }
 
 export function bindAudioUnlock() {
   if (unlockBound || typeof window === 'undefined') return
   unlockBound = true
+  setPlaybackSession()
   const unlock = () => {
-    void unlockAudio()
+    if (!unlocked) void unlockAudio()
+    else void resumeContext()
   }
-  window.addEventListener('pointerdown', unlock, { passive: true })
-  window.addEventListener('touchstart', unlock, { passive: true })
+  window.addEventListener('touchend', unlock, { passive: true })
+  window.addEventListener('click', (event) => {
+    unlock()
+    const target = event.target
+    if (target instanceof Element && target.closest('button, a, .choice')) playTap()
+  })
+  window.addEventListener('pointerup', unlock)
   window.addEventListener('keydown', unlock)
+  document.addEventListener('visibilitychange', resumeIfNeeded)
+  window.addEventListener('pageshow', resumeIfNeeded)
 }
 
-function playOudNote(
-  ctx: AudioContext,
-  freq: number,
-  startOffset: number,
-  duration: number,
-  decayRate: number,
-  peakGain: number,
-) {
-  const start = ctx.currentTime + startOffset
-  const master = ctx.createGain()
-  master.gain.setValueAtTime(0.0001, start)
-  master.gain.exponentialRampToValueAtTime(Math.max(peakGain, 0.0001), start + ATTACK_SECONDS)
-  master.gain.exponentialRampToValueAtTime(0.0001, start + duration)
-  master.connect(ctx.destination)
-
-  for (const harmonic of HARMONICS) {
-    const oscillator = ctx.createOscillator()
-    const gain = ctx.createGain()
-    const harmonicDecay = decayRate + harmonic.decayBoost
-    oscillator.type = 'sine'
-    oscillator.frequency.setValueAtTime(freq * harmonic.ratio, start)
-    gain.gain.setValueAtTime(0.0001, start)
-    gain.gain.exponentialRampToValueAtTime(harmonic.gain, start + ATTACK_SECONDS)
-    gain.gain.setTargetAtTime(0.0001, start + ATTACK_SECONDS, 1 / harmonicDecay)
-    oscillator.connect(gain)
-    gain.connect(master)
-    oscillator.start(start)
-    oscillator.stop(start + duration + 0.04)
+function playNamed(name: SoundName) {
+  if (!soundEnabled || soundGain <= 0) return
+  setPlaybackSession()
+  const audio = player(name)
+  if (!audio) return
+  applyElementVolume(audio)
+  try {
+    audio.pause()
+    audio.currentTime = 0
+  } catch {
+    // Some browsers throw if the element is not ready yet.
   }
-}
-
-function withAudio(play: (ctx: AudioContext) => void) {
-  if (!soundEnabled) return
-  const ctx = getAudioContext()
-  if (!ctx) return
-  const start = () => {
-    if (!soundEnabled || ctx.state !== 'running') return
-    play(ctx)
+  const attempt = audio.play()
+  if (attempt) {
+    void attempt.catch((error: unknown) => {
+      if (error instanceof DOMException && error.name === 'AbortError') return
+      void unlockAudio().then(() => {
+        applyElementVolume(audio)
+        return audio.play()
+      }).catch(() => undefined)
+    })
   }
-  if (ctx.state === 'suspended') {
-    void ctx.resume().then(start).catch(() => undefined)
-    return
-  }
-  start()
 }
 
 export function playCorrect() {
-  withAudio((ctx) => {
-    playOudNote(ctx, 293.66, 0, 0.4, 5, 0.26 * soundGain)
-    playOudNote(ctx, 369.99, 0.1, 0.4, 5, 0.28 * soundGain)
-    playOudNote(ctx, 440.0, 0.2, 0.55, 4, 0.32 * soundGain)
-  })
+  playNamed('correct')
 }
 
 export function playWrong() {
-  withAudio((ctx) => {
-    playOudNote(ctx, 220.0, 0, 0.32, 6.5, 0.28 * soundGain)
-    playOudNote(ctx, 185.0, 0.1, 0.4, 6, 0.28 * soundGain)
-  })
+  playNamed('wrong')
 }
 
-export function playTimerTick(isLastSecond: boolean) {
-  withAudio((ctx) => {
-    if (isLastSecond) playOudNote(ctx, 739.99, 0, 0.1, 28, 0.24 * soundGain)
-    else playOudNote(ctx, 587.33, 0, 0.07, 35, 0.18 * soundGain)
-  })
+export function playTimeout() {
+  playNamed('timeout')
+}
+
+export function playTimerTick(_isLastSecond: boolean) {
+  playNamed('tick')
+}
+
+export function playPromotion() {
+  playNamed('promotion')
+}
+
+export function playBadge() {
+  playNamed('badge')
+}
+
+export function playTap() {
+  playNamed('tap')
 }

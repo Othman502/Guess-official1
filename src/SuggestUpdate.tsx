@@ -71,10 +71,14 @@ function XIcon() {
 export function SuggestUpdate() {
   const { toast, showToast } = useBriefToast()
 
-  function onContact() {
+  function onContact(event: { preventDefault: () => void }) {
     void copyText(TEMPLATE).then((ok) => {
       if (ok) showToast('نسخنا لك نموذج الاقتراح')
     })
+    if (!navigator.onLine) {
+      event.preventDefault()
+      showToast('لا يوجد اتصال. نسخنا نموذج الاقتراح')
+    }
   }
 
   return (

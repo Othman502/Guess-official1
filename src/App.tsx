@@ -7,6 +7,7 @@ import {
   TIMER_SECONDS,
   accuracyPercent,
   blurBonusFor,
+  blurForTime,
   buildQuestions,
   buildTrueFalseQuestions,
   SHARE_URL,
@@ -26,6 +27,7 @@ import {
   officialInfoLine,
   normalizeGameConfig,
   officialMatchesQuery,
+  displayName,
   officials,
   officialsByIds,
   officialsForConfig,
@@ -49,11 +51,16 @@ import {
   speedStats,
   timerSecondsFor,
   todayKey,
+  zoomOriginFor,
+  zoomPointFactor,
+  zoomScales,
+  zoomStepIndex,
+  type ZoomDifficulty,
 } from './game'
 import {
   commitRoundSeen,
   discoveryProgress,
-  loadLastRoundIds,
+  loadRecentOfficialIds,
   loadSeenStore,
   resetSeenProgress,
   saveLastRoundIds,
@@ -97,7 +104,10 @@ import {
 } from './storage'
 import {
   bindAudioUnlock,
+  playBadge,
   playCorrect,
+  playPromotion,
+  playTimeout,
   playTimerTick,
   playWrong,
   setSoundEnabled,
@@ -125,10 +135,10 @@ import { RankInsignia } from './RankInsignia'
 import { InfoTip } from './InfoTip'
 import { renderResultCard, renderStoryCard, shareResultCard } from './resultCard'
 import { StructureScreen } from './StructureScreen'
+import { ModeHelpButton } from './ModeHelp'
 import { WhoAmIScreen } from './WhoAmIScreen'
 import { OrderScreen } from './OrderScreen'
 import { BigScreen } from './BigScreen'
-import { AlbumScreen } from './AlbumScreen'
 import { exportProgressCode, importProgressCode, parseProgressCode } from './backup'
 import { loadWelcomeDone, WelcomeSlides } from './Welcome'
 import { recordOfficialRates } from './difficulty'
@@ -576,6 +586,7 @@ function App() {
   const [bestScore, setBestScore] = useState<BestScore | null>(() => loadBestScore())
   const [seenStore, setSeenStore] = useState(() => loadSeenStore())
   const [shareToast, setShareToast] = useState(false)
+  const [importToast, setImportToast] = useState('')
   const [portraitReady, setPortraitReady] = useState(false)
   const [rulesOpen, setRulesOpen] = useState(false)
   const [focusCategories, setFocusCategories] = useState(false)
@@ -632,6 +643,8 @@ function App() {
   const [otherModesOpen, setOtherModesOpen] = useState(false)
   const [ranksOpen, setRanksOpen] = useState(false)
   const [zoomChallenge, setZoomChallenge] = useState(false)
+  const [zoomDifficulty, setZoomDifficulty] = useState<ZoomDifficulty>('medium')
+  const [zoomSetupOpen, setZoomSetupOpen] = useState(false)
   const [largeFont, setLargeFont] = useState(() => loadLargeFont())
   const [encyclopediaOpen, setEncyclopediaOpen] = useState(false)
   const [mastered, setMastered] = useState(() => loadMasteredCategories())
@@ -670,6 +683,7 @@ function App() {
     const rank = rankForXp(nextXp)
     if (rank.min <= 0 || rank.min <= loadCelebratedRankMin()) return
     saveCelebratedRankMin(rank.min)
+    playPromotion()
     setPromotion(rank)
   }
 
@@ -755,6 +769,12 @@ function App() {
 
   useEffect(() => {
     bindAudioUnlock()
+    const imported = sessionStorage.getItem('guess-official-syria-import-note')
+    if (imported) {
+      sessionStorage.removeItem('guess-official-syria-import-note')
+      setImportToast(imported)
+      window.setTimeout(() => setImportToast(''), 2800)
+    }
   }, [])
 
   useEffect(() => {
@@ -992,6 +1012,7 @@ function App() {
     if (!badgeToast) {
       const [next, ...rest] = badgeQueueRef.current
       badgeQueueRef.current = rest
+      if (next) playBadge()
       setBadgeToast(next ?? null)
     }
   }
@@ -1078,7 +1099,7 @@ function App() {
     }
     const freshStore = loadSeenStore()
     const seenIds = seenIdsFor(nextConfig.category, freshStore, nextConfig.excludedCategories)
-    return buildQuestions(nextConfig, seenIds, loadLastRoundIds())
+    return buildQuestions(nextConfig, seenIds, loadRecentOfficialIds())
   }
 
   function startRound(nextConfig: GameConfig = config, visual: 'blur' | 'zoom' | null = null) {
@@ -1106,6 +1127,14 @@ function App() {
     if (built.questions.length === 0) return
     setBlurChallenge(visual === 'blur')
     setZoomChallenge(visual === 'zoom')
+    if (visual === 'zoom') {
+      built.questions = questionsFromOfficials(
+        built.questions.map((question) => question.official),
+        'name',
+        Math.random,
+        true,
+      )
+    }
     const shownIds = built.questions.map((question) => question.official.id)
     const nextStore = commitRoundSeen(
       prepared.category,
@@ -1303,6 +1332,12 @@ function App() {
     const correct = choiceId === current.official.id
     const budgetMs = Math.round((timerSecondsRef.current + timerBonusRef.current) * 1000)
     const blurBonus = blurChallenge ? blurBonusFor(responseMs, budgetMs, correct && !timeout) : 0
+    const zoomFactor = zoomChallenge
+      ? zoomPointFactor(
+          zoomStepIndex(timeLeft, timerSecondsRef.current + timerBonusRef.current, zoomScales(zoomDifficulty).length),
+          zoomScales(zoomDifficulty).length,
+        )
+      : 1
     const nextStreak = correct ? streak + 1 : calmTraining ? streak : 0
     const streakBonus = config.playKind === 'blitz' && correct && nextStreak > 0 && nextStreak % 3 === 0 ? 1 : 0
     setSelectedId(choiceId)
@@ -1311,12 +1346,14 @@ function App() {
     setStreak(nextStreak)
     setBestStreak((prev) => Math.max(prev, nextStreak))
     if (correct) setScore((prev) => prev + 1 + streakBonus)
-    const gained = answerPoints({
-      correct: correct && !timeout,
-      responseMs,
-      budgetMs,
-      streakAfter: nextStreak,
-    })
+    const gained = Math.round(
+      answerPoints({
+        correct: correct && !timeout,
+        responseMs,
+        budgetMs,
+        streakAfter: nextStreak,
+      }) * zoomFactor,
+    )
     if (gained > 0) setPoints((prev) => prev + gained)
     if (config.playKind === 'blitz' && correct) {
       blitzBudgetMsRef.current += 1000
@@ -1336,7 +1373,8 @@ function App() {
     }
     if (streakBonus) setBlitzBonus((prev) => prev + streakBonus)
     if (timeout || !correct) {
-      playWrong()
+      if (timeout) playTimeout()
+      else playWrong()
       hapticWrong()
       if (!calmTraining) {
         setMistakes(addMistake(current.official.id))
@@ -1764,12 +1802,17 @@ function App() {
       detailed,
       playerRank: { title: rank.title, tier: rank.tier },
     })
+    if (!navigator.onLine) {
+      void copyResult(detailed)
+      return
+    }
     const url = `https://x.com/intent/tweet?text=${encodeURIComponent(text)}`
-    window.open(url, '_blank', 'noopener,noreferrer')
+    const opened = window.open(url, '_blank', 'noopener,noreferrer')
+    if (!opened) void copyResult(detailed)
   }
 
   return (
-    <div className={`app-shell ${screenLeaving ? 'screen-leaving' : ''} ${screen === 'quiz' || screen === 'body' || screen === 'handoff' || screen === 'odd' || screen === 'map' || screen === 'status' || screen === 'tourney' || screen === 'custom' || screen === 'structure' || screen === 'whoami' || screen === 'order' || screen === 'bigscreen' || screen === 'album' ? 'is-playing' : ''} ${screen === 'results' || screen === 'versus' ? 'is-results' : ''} ${bwPortraits ? 'portraits-bw' : ''}`}>
+    <div className={`app-shell ${screenLeaving ? 'screen-leaving' : ''} ${screen === 'quiz' || screen === 'body' || screen === 'handoff' || screen === 'odd' || screen === 'map' || screen === 'status' || screen === 'tourney' || screen === 'custom' || screen === 'structure' || screen === 'whoami' || screen === 'order' || screen === 'bigscreen' ? 'is-playing' : ''} ${screen === 'results' || screen === 'versus' ? 'is-results' : ''} ${bwPortraits ? 'portraits-bw' : ''}`}>
       <div className="pattern" aria-hidden="true" />
       {screen === 'home' && (
         <SiteHeader
@@ -1829,10 +1872,6 @@ function App() {
           onStartBigScreen={() => {
             setPlayOrigin('extraModes')
             setScreen('bigscreen')
-          }}
-          onOpenAlbum={() => {
-            setPlayOrigin('extraModes')
-            setScreen('album')
           }}
           pausedRoundReady={Boolean(pausedRound)}
           onResumePaused={resumePausedRound}
@@ -1896,15 +1935,7 @@ function App() {
           onStartZoom={() => {
             void unlockAudio()
             setPlayOrigin('extraModes')
-            startRound({
-              ...config,
-              mode: 'name',
-              currentOnly,
-              playKind: 'standard',
-              dailyDate: null,
-              friend: null,
-              blitzSeconds: null,
-            }, 'zoom')
+            setZoomSetupOpen(true)
           }}
           onStartBlur={() => {
             void unlockAudio()
@@ -2184,7 +2215,6 @@ function App() {
       {screen === 'whoami' && <WhoAmIScreen onExit={returnFromPlay} onCorrect={awardSpecialXp} />}
       {screen === 'order' && <OrderScreen onExit={returnFromPlay} onCorrect={awardSpecialXp} />}
       {screen === 'bigscreen' && <BigScreen onExit={returnFromPlay} />}
-      {screen === 'album' && <AlbumScreen onExit={returnFromPlay} />}
       {welcomeOpen && screen === 'home' && <WelcomeSlides onDone={() => setWelcomeOpen(false)} />}
       {screen === 'body' && (
         <BodyScreen
@@ -2300,12 +2330,13 @@ function App() {
           timerHaptic={timerHaptic}
           hintBonusPulse={hintBonusPulse}
           resumeBonusPulse={resumeBonusPulse}
-          showCategoryBadge={config.category !== 'all' || showCategoryOnPortrait}
+          showCategoryBadge={!zoomChallenge && (config.category !== 'all' || showCategoryOnPortrait)}
           blurChallenge={blurChallenge}
           zoomChallenge={zoomChallenge}
-          showNameField={showNameField}
-          showPositionField={showPositionField}
-          showGovernorateField={showGovernorateField}
+          zoomDifficulty={zoomDifficulty}
+          showNameField={zoomChallenge ? false : showNameField}
+          showPositionField={zoomChallenge ? false : showPositionField}
+          showGovernorateField={zoomChallenge ? false : showGovernorateField}
           quickInfo={quickInfo || calmTraining}
           calmTraining={calmTraining}
           blitzLeftMs={config.playKind === 'blitz' ? blitzLeftMs : null}
@@ -2455,11 +2486,54 @@ function App() {
         />
       )}
       {shareToast && <div className="share-toast">تم نسخ نتيجتك!</div>}
+      {importToast && <div className="share-toast">{importToast}</div>}
       {challengeToast && <div className="share-toast">تم نسخ رابط التحدّي ✓</div>}
       {badgeToast && (
         <div className="badge-toast" role="status">
           <strong>وسام جديد</strong>
           <span>{badgeToast.honorific}</span>
+        </div>
+      )}
+      {zoomSetupOpen && (
+        <div className="mode-help-backdrop" onClick={() => setZoomSetupOpen(false)}>
+          <article className="mode-help-sheet" role="dialog" aria-modal="true" aria-labelledby="zoom-setup-title" onClick={(event) => event.stopPropagation()}>
+            <header className="mode-help-head">
+              <h2 id="zoom-setup-title">مستوى تحدّي الزوم</h2>
+              <button type="button" className="rules-close" onClick={() => setZoomSetupOpen(false)} aria-label="إغلاق">
+                ✕
+              </button>
+            </header>
+            <p className="settings-help">اختر صعوبة القصاصة قبل بدء الجولة.</p>
+            <div className="zoom-levels">
+              {([
+                ['easy', 'سهل', 'تقريب 5 مرات وتباعد أوضح'],
+                ['medium', 'متوسط', 'تقريب 5.5 مرات وخطوات أكثر'],
+                ['hard', 'صعب', 'تقريب 6 مرات مع ضباب خفيف أو رمادي'],
+              ] as const).map(([id, label, hint]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={zoomDifficulty === id ? 'active' : ''}
+                  onClick={() => {
+                    setZoomDifficulty(id)
+                    setZoomSetupOpen(false)
+                    startRound({
+                      ...config,
+                      mode: 'name',
+                      currentOnly,
+                      playKind: 'standard',
+                      dailyDate: null,
+                      friend: null,
+                      blitzSeconds: null,
+                    }, 'zoom')
+                  }}
+                >
+                  <strong>{label}</strong>
+                  <span>{hint}</span>
+                </button>
+              ))}
+            </div>
+          </article>
         </div>
       )}
       {settingsOpen && (
@@ -2538,17 +2612,17 @@ function App() {
           onConfirm={() => {
             resetPlayProgress()
             resetExtraProgress()
+            clearPausedRoundStore()
+            setPausedRound(null)
+            setResumeBannerOpen(false)
             setSeenStore(loadSeenStore())
             setBestScore(null)
             setMistakes([])
             setMistakeCounts({})
             setSurvivalBest(0)
             setLivesBest(0)
-            setXp(0)
-            saveCelebratedRankMin(0)
             setPromotion(null)
             setDailyStreak(0)
-            setUnlockedBadges([])
             setDailyResult(null)
             setPersonalStats(loadPersonalStats())
             setMastered([])
@@ -2853,7 +2927,6 @@ function HomeScreen({
   onStartWhoAmI,
   onStartOrder,
   onStartBigScreen,
-  onOpenAlbum,
   pausedRoundReady,
   onResumePaused,
   calmTraining,
@@ -2933,7 +3006,6 @@ function HomeScreen({
   onStartWhoAmI: () => void
   onStartOrder: () => void
   onStartBigScreen: () => void
-  onOpenAlbum: () => void
   pausedRoundReady: boolean
   onResumePaused: () => void
   calmTraining: boolean
@@ -3225,6 +3297,7 @@ function HomeScreen({
             title="خمّن من الصورة"
             text="اختر الاسم من الصورة."
             icon={<PortraitModeIcon />}
+            helpId="name"
             onClick={() => {
               if (modesOpen) closeModesPanel()
               onChange({ ...config, mode: 'name' })
@@ -3235,23 +3308,28 @@ function HomeScreen({
             title="من صاحب المنصب؟"
             text="حدّد صاحب المنصب."
             icon={<RoleModeIcon />}
+            helpId="role"
+            roleStyle
             onClick={() => {
               if (modesOpen) closeModesPanel()
               onChange({ ...config, mode: 'role' })
             }}
           />
-          <button
-            type="button"
-            className={`other-modes-toggle ${modesOpen || config.mode === 'type' ? 'is-open' : ''}`}
-            aria-expanded={modesOpen}
-            onClick={toggleModesPanel}
-          >
-            <span className="mode-card-icon" aria-hidden="true">
-              <OtherModesIcon />
-            </span>
-            <strong>أنماط أخرى</strong>
-            <span>الأوضاع الخاصة</span>
-          </button>
+          <div className="other-modes-wrap">
+            <button
+              type="button"
+              className={`other-modes-toggle ${modesOpen || config.mode === 'type' ? 'is-open' : ''}`}
+              aria-expanded={modesOpen}
+              onClick={toggleModesPanel}
+            >
+              <span className="mode-card-icon" aria-hidden="true">
+                <OtherModesIcon />
+              </span>
+              <strong>أنماط أخرى</strong>
+              <span>الأوضاع الخاصة</span>
+            </button>
+            <ModeHelpButton id="other" />
+          </div>
         </div>
         <hr className="play-options-divider play-modes-divider" />
         <div className={`play-options ${optionsOpen ? 'is-open' : ''}`}>
@@ -3402,6 +3480,7 @@ function HomeScreen({
           <section className="special-modes-group">
             <h3>التحدّي اليومي</h3>
             <article className={`special-card ${dailyResult ? 'is-done' : ''}`}>
+              <ModeHelpButton id="daily" />
               <span className="special-card-icon" aria-hidden="true">◉</span>
               <strong>تحدّي اليوم</strong>
               <span>
@@ -3426,6 +3505,7 @@ function HomeScreen({
           <section className="special-modes-group">
             <h3>تحدّيات السرعة والبقاء</h3>
             <article className="special-card">
+              <ModeHelpButton id="rapid" />
               <span className="special-card-icon" aria-hidden="true">⚡</span>
               <strong>التحدّي السريع</strong>
               <span>3 ثوانٍ لكل سؤال، بلا تلميحات.</span>
@@ -3434,6 +3514,7 @@ function HomeScreen({
               </div>
             </article>
             <article className="special-card">
+              <ModeHelpButton id="blitz" />
               <span className="special-card-icon" aria-hidden="true">◷</span>
               <strong>سباق الزمن</strong>
               <span>60 ثانية، وكل إجابة صحيحة تضيف ثانية.</span>
@@ -3445,6 +3526,7 @@ function HomeScreen({
               </div>
             </article>
             <article className="special-card">
+              <ModeHelpButton id="survival" />
               <span className="special-card-icon" aria-hidden="true">♡</span>
               <strong>حياة واحدة</strong>
               <span>أول خطأ أو انتهاء وقت ينهي الجولة.</span>
@@ -3454,6 +3536,7 @@ function HomeScreen({
               </div>
             </article>
             <article className="special-card">
+              <ModeHelpButton id="lives" />
               <span className="special-card-icon" aria-hidden="true">Ⅲ</span>
               <strong>3 أرواح</strong>
               <span>كل خطأ يخصم روحاً حتى تنفد الثلاث.</span>
@@ -3463,6 +3546,7 @@ function HomeScreen({
               </div>
             </article>
             <article className="special-card">
+              <ModeHelpButton id="truefalse" />
               <span className="special-card-icon" aria-hidden="true">✓</span>
               <strong>صح أم خطأ</strong>
               <span>هل الاسم والمنصب صحيحان أم لا؟</span>
@@ -3475,17 +3559,19 @@ function HomeScreen({
           <section className="special-modes-group">
             <h3>تحدّيات الصورة</h3>
             <article className="special-card">
+              <ModeHelpButton id="zoom" />
               <span className="special-card-icon" aria-hidden="true">⊕</span>
               <strong>تحدّي الزوم</strong>
-              <span>الصورة تبدأ مقرّبة ثم تتباعد تدريجياً.</span>
+              <span>قصاصة ضيقة تتباعد على خطوات، مع مستويات صعوبة.</span>
               <div className="special-card-actions">
                 <button type="button" onClick={onStartZoom}>ابدأ</button>
               </div>
             </article>
             <article className="special-card">
+              <ModeHelpButton id="blur" />
               <span className="special-card-icon" aria-hidden="true">◌</span>
               <strong>الصورة الضبابية</strong>
-              <span>الصورة تبدأ مشوشة ثم تتضح مع الوقت.</span>
+              <span>ضباب أقوى يخف على خطوات أبطأ.</span>
               <div className="special-card-actions">
                 <button type="button" onClick={onStartBlur}>ابدأ</button>
               </div>
@@ -3495,6 +3581,7 @@ function HomeScreen({
           <section className="special-modes-group">
             <h3>تحدّيات الدقّة والخبرة</h3>
             <article className="special-card">
+              <ModeHelpButton id="type" />
               <span className="special-card-icon" aria-hidden="true">✎</span>
               <strong>كتابة الاسم</strong>
               <span>اكتب الاسم خلال 12 ثانية للخبراء.</span>
@@ -3503,6 +3590,7 @@ function HomeScreen({
               </div>
             </article>
             <article className="special-card">
+              <ModeHelpButton id="odd" />
               <span className="special-card-icon" aria-hidden="true">◇</span>
               <strong>تحدّي الدخيل</strong>
               <span>اختر الصورة الخارجة عن الفئة.</span>
@@ -3511,6 +3599,7 @@ function HomeScreen({
               </div>
             </article>
             <article className="special-card">
+              <ModeHelpButton id="status" />
               <span className="special-card-icon" aria-hidden="true">⇄</span>
               <strong>حالي أم سابق؟</strong>
               <span>ميّز المنصب الحالي من السابق.</span>
@@ -3519,6 +3608,7 @@ function HomeScreen({
               </div>
             </article>
             <article className="special-card">
+              <ModeHelpButton id="customRound" />
               <span className="special-card-icon" aria-hidden="true">☰</span>
               <strong>جولة مخصّصة</strong>
               <span>اختر فئتين أو أكثر في جولة واحدة.</span>
@@ -3542,6 +3632,7 @@ function HomeScreen({
               </div>
             </article>
             <article className="special-card">
+              <ModeHelpButton id="body" />
               <span className="special-card-icon" aria-hidden="true">▣</span>
               <strong>أي جهة يتبع؟</strong>
               <span>خمّن الوزارة أو المحافظة أو الجهة التابعة للشخصية.</span>
@@ -3550,6 +3641,7 @@ function HomeScreen({
               </div>
             </article>
             <article className={`special-card ${favoritesCount === 0 ? 'is-idle' : ''}`}>
+              <ModeHelpButton id="favorites" />
               <span className="special-card-icon" aria-hidden="true">★</span>
               <strong>مراجعة المفضلة</strong>
               <span>اختبر نفسك فقط بالشخصيات المحفوظة في المفضلة.</span>
@@ -3560,6 +3652,7 @@ function HomeScreen({
               </div>
             </article>
             <article className={`special-card ${mistakesCount === 0 ? 'is-idle' : ''}`}>
+              <ModeHelpButton id="mistakes" />
               <span className="special-card-icon" aria-hidden="true">↺</span>
               <strong>مراجعة أغلاطك</strong>
               <span>
@@ -3578,6 +3671,7 @@ function HomeScreen({
           <section className="special-modes-group">
             <h3>الخريطة</h3>
             <article className="special-card">
+              <ModeHelpButton id="structure" />
               <span className="special-card-icon" aria-hidden="true">☰</span>
               <strong>الهيكل الحكومي</strong>
               <span>شجرة تعليمية حسب الفئة من القائمة الموثّقة.</span>
@@ -3586,6 +3680,7 @@ function HomeScreen({
               </div>
             </article>
             <article className="special-card">
+              <ModeHelpButton id="whoami" />
               <span className="special-card-icon" aria-hidden="true">؟</span>
               <strong>من أنا؟</strong>
               <span>قرائن تظهر واحدة تلو الأخرى من البيانات الموثّقة.</span>
@@ -3594,6 +3689,7 @@ function HomeScreen({
               </div>
             </article>
             <article className="special-card">
+              <ModeHelpButton id="order" />
               <span className="special-card-icon" aria-hidden="true">↕</span>
               <strong>رتّبهم حسب المنصب</strong>
               <span>رتّب من 2 إلى 6 شخصيات حسب مستوى المنصب.</span>
@@ -3602,14 +3698,7 @@ function HomeScreen({
               </div>
             </article>
             <article className="special-card">
-              <span className="special-card-icon" aria-hidden="true">▣</span>
-              <strong>ألبوم الشخصيات</strong>
-              <span>شبكة حسب الفئة: المكتشف يظهر، وغير المكتشف خانة فارغة.</span>
-              <div className="special-card-actions">
-                <button type="button" onClick={onOpenAlbum}>افتح</button>
-              </div>
-            </article>
-            <article className="special-card">
+              <ModeHelpButton id="map" />
               <span className="special-card-icon" aria-hidden="true">⌖</span>
               <strong>خمّن المحافظة</strong>
               <span>اختر محافظة المحافظ الظاهر.</span>
@@ -3622,6 +3711,7 @@ function HomeScreen({
           <section className="special-modes-group">
             <h3>اللعب الجماعي وتحدّي الأصدقاء</h3>
             <article className="special-card">
+              <ModeHelpButton id="friend" />
               <span className="special-card-icon" aria-hidden="true">↗</span>
               <strong>تحدّي صديق</strong>
               <span>العب جولة ثم شارك رابط التحدّي.</span>
@@ -3630,6 +3720,7 @@ function HomeScreen({
               </div>
             </article>
             <article className="special-card">
+              <ModeHelpButton id="custom" />
               <span className="special-card-icon" aria-hidden="true">✚</span>
               <strong>تحدّي من اختيارك</strong>
               <span>اختر الشخصيات وشارك الرابط.</span>
@@ -3638,6 +3729,7 @@ function HomeScreen({
               </div>
             </article>
             <article className="special-card">
+              <ModeHelpButton id="versus" />
               <span className="special-card-icon" aria-hidden="true">⚔</span>
               <strong>مواجهة 1 ضد 1</strong>
               <span>لاعبان يتناوبان على الجوال نفسه.</span>
@@ -3646,6 +3738,7 @@ function HomeScreen({
               </div>
             </article>
             <article className="special-card">
+              <ModeHelpButton id="bigscreen" />
               <span className="special-card-icon" aria-hidden="true">♛</span>
               <strong>وضع الشاشة الكبيرة</strong>
               <span>أسئلة كبيرة للتجمّعات، مع كشف الإجابة ولوحة فرق.</span>
@@ -3654,6 +3747,7 @@ function HomeScreen({
               </div>
             </article>
             <article className="special-card">
+              <ModeHelpButton id="tourney" />
               <span className="special-card-icon" aria-hidden="true">♛</span>
               <strong>بطولة الشلّة</strong>
               <span>من 2 إلى 8 لاعبين حتى يظهر البطل.</span>
@@ -3747,7 +3841,7 @@ function HomeScreen({
                 <li key={official.id}>
                   <span className="roster-index">{index + 1}</span>
                   <span className="roster-copy">
-                    <strong>{official.name}</strong>
+                    <strong>{displayName(official)}</strong>
                     <span>{official.title}</span>
                   </span>
                   {official.isFormer && <span className="roster-former">سابق</span>}
@@ -4093,22 +4187,29 @@ function ModeCard({
   title,
   text,
   icon,
+  helpId,
+  roleStyle = false,
   onClick,
 }: {
   active: boolean
   title: string
   text: string
   icon: ReactNode
+  helpId: string
+  roleStyle?: boolean
   onClick: () => void
 }) {
   return (
-    <button type="button" className={`mode-card ${active ? 'active' : ''}`} onClick={onClick}>
-      <span className="mode-card-icon" aria-hidden="true">
-        {icon}
-      </span>
-      <strong>{title}</strong>
-      <span className="mode-card-text">{text}</span>
-    </button>
+    <div className={`mode-card ${active ? 'active' : ''} ${roleStyle ? 'is-role' : ''}`}>
+      <button type="button" className="mode-card-hit" onClick={onClick}>
+        <span className="mode-card-icon" aria-hidden="true">
+          {icon}
+        </span>
+        <strong>{title}</strong>
+        <span className="mode-card-text">{text}</span>
+      </button>
+      <ModeHelpButton id={helpId} />
+    </div>
   )
 }
 
@@ -4192,7 +4293,7 @@ function CardFields({
   if (!showName && !showPosition && !(showGovernorate && official.governorate)) return null
   return (
     <div className="card-fields">
-      {showName && <span>{official.name}</span>}
+      {showName && <span>{displayName(official)}</span>}
       {showPosition && <span>{official.title}</span>}
       {showGovernorate && official.governorate && <span>{official.governorate}</span>}
       {learning && <em className="learn-pill">وضع التعلّم والحفظ</em>}
@@ -4206,6 +4307,8 @@ function QuizPortrait({
   showCategory,
   blurPx,
   zoomScale,
+  zoomOrigin = '50% 28%',
+  zoomHard = false,
   onReady,
 }: {
   official: Official
@@ -4213,6 +4316,8 @@ function QuizPortrait({
   showCategory: boolean
   blurPx: number
   zoomScale: number
+  zoomOrigin?: string
+  zoomHard?: boolean
   onReady: () => void
 }) {
   const baseSrc = photoUrl(official)
@@ -4249,12 +4354,15 @@ function QuizPortrait({
         <img
           ref={imgRef}
           src={src}
-          alt={revealed ? official.name : 'صورة المسؤول'}
+          alt={revealed ? displayName(official) : 'صورة المسؤول'}
           className={`portrait ${loaded ? 'is-ready' : 'is-loading'}`}
           style={{
-            filter: blurPx > 0 ? `blur(${blurPx.toFixed(1)}px)` : undefined,
+            filter: [
+              blurPx > 0 ? `blur(${blurPx.toFixed(1)}px)` : '',
+              zoomHard ? 'blur(1.1px) grayscale(0.45)' : '',
+            ].filter(Boolean).join(' ') || undefined,
             transform: zoomScale > 1 ? `scale(${zoomScale.toFixed(3)})` : undefined,
-            transformOrigin: '50% 28%',
+            transformOrigin: zoomScale > 1 ? zoomOrigin : '50% 28%',
           }}
           onLoad={(event) => {
             if (event.currentTarget.naturalWidth > 0) markReady()
@@ -4292,6 +4400,7 @@ function QuizScreen({
   showCategoryBadge,
   blurChallenge,
   zoomChallenge,
+  zoomDifficulty,
   showNameField,
   showPositionField,
   showGovernorateField,
@@ -4340,6 +4449,7 @@ function QuizScreen({
   showCategoryBadge: boolean
   blurChallenge: boolean
   zoomChallenge: boolean
+  zoomDifficulty: ZoomDifficulty
   showNameField: boolean
   showPositionField: boolean
   showGovernorateField: boolean
@@ -4396,12 +4506,16 @@ function QuizScreen({
   const answeredCorrectly = revealed && selectedId === official.id && !timedOut
   const blurPx =
     blurChallenge && !revealed && portraitReady
-      ? Math.max(0, 16 * Math.max(0, Math.min(1, timeLeft / timerBudget)))
+      ? blurForTime(timeLeft, timerBudget)
       : 0
+  const zoomSteps = zoomScales(zoomDifficulty)
+  const zoomStep = zoomStepIndex(timeLeft, timerBudget, zoomSteps.length)
   const zoomScale =
-    zoomChallenge && !revealed && portraitReady
-      ? 1 + 1.8 * Math.max(0, Math.min(1, timeLeft / timerBudget))
+    zoomChallenge && !revealed
+      ? zoomSteps[zoomStep] ?? 1
       : 1
+  const zoomOrigin = zoomChallenge ? zoomOriginFor(official.id, index) : '50% 28%'
+  const zoomHard = zoomChallenge && zoomDifficulty === 'hard' && !revealed
   const [typedGuess, setTypedGuess] = useState('')
   const [officialCardOpen, setOfficialCardOpen] = useState(false)
 
@@ -4513,6 +4627,8 @@ function QuizScreen({
                   showCategory={showCategoryBadge}
                   blurPx={blurPx}
                   zoomScale={zoomScale}
+                  zoomOrigin={zoomOrigin}
+                  zoomHard={zoomHard}
                   onReady={onPortraitReady}
                 />
                 <CardFields
@@ -4552,7 +4668,7 @@ function QuizScreen({
           )}
           {trueFalse && question.claim && (
             <div className="tf-claim">
-              <strong>{question.claim.name}</strong>
+              <strong>{displayName(question.claim.name)}</strong>
               <span>{question.claim.title}</span>
             </div>
           )}
@@ -4689,7 +4805,7 @@ function QuizScreen({
               {timedOut ? 'انتهى الوقت' : selectedId === official.id ? 'إجابة صحيحة ✓' : 'إجابة غير صحيحة'}
             </strong>
             <span>
-              {official.name} · {official.title}
+              {displayName(official)} · {official.title}
             </span>
             {quickInfo && <span className="quick-info">{officialInfoLine(official)}</span>}
             {blurBonus > 0 && <span className="quick-info">نقاط السرعة +{blurBonus}</span>}
@@ -4708,7 +4824,7 @@ function QuizScreen({
           </p>
           {officialCardOpen && (
             <div className="official-mini-card">
-              <strong>{official.name}</strong>
+              <strong>{displayName(official)}</strong>
               <span>
                 {official.title}
                 {' · '}
@@ -5072,7 +5188,7 @@ function ResultsScreen({
                   <InfoTip text={item.correct ? 'إجابة صحيحة: اخترت الاسم أو المنصب المطابق للصورة.' : item.skipped ? 'تم تخطي هذا السؤال، ويُحسب ضمن غير الصحيح.' : item.timedOut ? 'انتهى وقت هذا السؤال قبل الإجابة، ويُحسب ضمن غير الصحيح.' : 'إجابة غير صحيحة: الاختيار لا يطابق الشخصية المعروضة.'} />
                 </span>
                 <div>
-                  <strong>{item.official.name}</strong>
+                  <strong>{displayName(item.official)}</strong>
                   <span>{item.official.title}</span>
                 </div>
                 <em className="review-time">{reviewSpeedLabel(item)}</em>
@@ -5531,10 +5647,10 @@ function SearchModal({ onClose }: { onClose: () => void }) {
               رجوع للقائمة
             </button>
             <div className="search-detail-portrait">
-              <img src={photoUrl(selected)} alt={selected.name} />
+              <img src={photoUrl(selected)} alt={displayName(selected)} />
             </div>
             <div className="search-detail-copy">
-              <strong>{selected.name}</strong>
+              <strong>{displayName(selected)}</strong>
               <span className="search-name-en" dir="ltr">
                 {selected.nameEn}
               </span>
@@ -5575,7 +5691,7 @@ function SearchModal({ onClose }: { onClose: () => void }) {
                   <button type="button" className="search-item" onClick={() => setSelected(official)}>
                     <img src={photoUrl(official)} alt="" />
                     <span className="search-item-copy">
-                      <strong>{official.name}</strong>
+                      <strong>{displayName(official)}</strong>
                       <span className="search-name-en" dir="ltr">
                         {official.nameEn}
                       </span>
@@ -5650,29 +5766,53 @@ function BadgesModal({
 }
 
 function BackupControls() {
-  const [code, setCode] = useState('')
+  const [exportCode, setExportCode] = useState('')
+  const [importCode, setImportCode] = useState('')
   const [note, setNote] = useState('')
+  const [noteKind, setNoteKind] = useState<'ok' | 'bad' | ''>('')
   const [pending, setPending] = useState<Record<string, string> | null>(null)
+
+  function showNote(message: string, kind: 'ok' | 'bad') {
+    setNote(message)
+    setNoteKind(kind)
+  }
 
   return (
     <div className="backup-box">
+      <label className="backup-label" htmlFor="progress-export-code">
+        رمز التصدير
+      </label>
       <button
         type="button"
         className="ghost-btn"
         onClick={() => {
           const next = exportProgressCode()
-          setCode(next)
+          setExportCode(next)
           void navigator.clipboard.writeText(next).then(
-            () => setNote('نسخنا رمز التقدّم'),
-            () => setNote('انسخ الرمز يدوياً من الخانة'),
+            () => showNote('نسخنا رمز التقدّم', 'ok'),
+            () => showNote('انسخ الرمز يدوياً من خانة التصدير', 'ok'),
           )
         }}
       >
         تصدير الرمز
       </button>
       <textarea
-        value={code}
-        onChange={(event) => setCode(event.target.value)}
+        id="progress-export-code"
+        value={exportCode}
+        readOnly
+        placeholder="يظهر رمز التصدير هنا بعد الضغط على تصدير الرمز"
+        rows={3}
+      />
+      <label className="backup-label" htmlFor="progress-import-code">
+        استيراد رمز من جهاز آخر
+      </label>
+      <textarea
+        id="progress-import-code"
+        value={importCode}
+        onChange={(event) => {
+          setImportCode(event.target.value)
+          setPending(null)
+        }}
         placeholder="الصق رمز التقدّم هنا"
         rows={3}
       />
@@ -5680,31 +5820,54 @@ function BackupControls() {
         type="button"
         className="ghost-btn"
         onClick={() => {
-          const parsed = parseProgressCode(code)
-          if (!parsed) {
-            setNote('الرمز غير صالح')
+          if (!importCode.trim()) {
+            showNote('الصق رمز التقدّم أولاً', 'bad')
             return
           }
+          const parsed = parseProgressCode(importCode)
+          if (!parsed) {
+            setPending(null)
+            showNote('الرمز غير صالح. تأكد من لصق الرمز كاملاً.', 'bad')
+            return
+          }
+          showNote('الرمز صالح. أكّد الاستبدال قبل الكتابة فوق تقدّم هذا الجهاز.', 'ok')
           setPending(parsed)
         }}
       >
         استيراد الرمز
       </button>
-      {note && <p className="settings-help">{note}</p>}
+      {note && (
+        <p className={`settings-help backup-note ${noteKind === 'bad' ? 'is-bad' : 'is-ok'}`} role="status">
+          {note}
+        </p>
+      )}
       {pending && (
         <div className="backup-confirm">
-          <p>هل تريد استبدال تقدّم هذا الجهاز بالرمز المستورد؟</p>
+          <p>هل تريد استبدال تقدّم هذا الجهاز بالرمز المستورد؟ سيُستبدل الاكتشاف والرتبة والإعدادات الحالية.</p>
           <button
             type="button"
             className="primary-btn"
             onClick={() => {
-              importProgressCode(pending)
-              window.location.reload()
+              try {
+                importProgressCode(pending)
+                sessionStorage.setItem('guess-official-syria-import-note', 'تم استيراد التقدّم بنجاح')
+                window.location.reload()
+              } catch {
+                setPending(null)
+                showNote('تعذّر حفظ التقدّم المستورد على هذا الجهاز', 'bad')
+              }
             }}
           >
             نعم، استبدل التقدّم
           </button>
-          <button type="button" className="ghost-btn" onClick={() => setPending(null)}>
+          <button
+            type="button"
+            className="ghost-btn"
+            onClick={() => {
+              setPending(null)
+              showNote('أُلغي الاستيراد. تقدّم هذا الجهاز كما هو.', 'ok')
+            }}
+          >
             إلغاء
           </button>
         </div>
@@ -5922,7 +6085,7 @@ function SettingsModal({
           <hr className="settings-divider" />
           <section className="settings-section">
             <h3>تصفير التقدّم</h3>
-            <p className="settings-help">يمسح الاكتشاف والأوسمة والأرقام القياسية من هذا الجهاز بعد التأكيد.</p>
+            <p className="settings-help">يمسح النتائج والاكتشاف وسجل اليوم والجولة المحفوظة بعد التأكيد. الرتبة والأوسمة والإعدادات تبقى.</p>
             <button type="button" className="reset-progress-btn" onClick={onResetProgressRequest}>
               تصفير التقدّم
             </button>
@@ -6090,12 +6253,24 @@ function ResetProgressModal({ onClose, onConfirm }: { onClose: () => void; onCon
           </button>
         </div>
         <div className="friend-body">
-          <p>هل أنت متأكد؟ سيتم مسح سجل الاكتشاف والأوسمة والأرقام القياسية</p>
+          <p>هذا الخيار لا يعمل تلقائياً. صدّر رمز النسخة الاحتياطية أولاً إن أردت الاسترجاع لاحقاً.</p>
+          <p><strong>يُصفَّر:</strong> النتائج، إحصاءات الأوضاع، الدقة، السلاسل، اكتشاف الموسوعة، سجل تحدّي اليوم، والجولة المحفوظة.</p>
+          <p><strong>يبقى:</strong> الرتبة، الأوسمة وألقابها الدبلوماسية، والإعدادات والمظهر.</p>
+          <button
+            type="button"
+            className="ghost-btn"
+            onClick={() => {
+              const code = exportProgressCode()
+              void navigator.clipboard.writeText(code).catch(() => undefined)
+            }}
+          >
+            صدّر رمز النسخة الاحتياطية أولاً
+          </button>
           <button type="button" className="primary-btn" onClick={onConfirm}>
             نعم، صفّر التقدّم
           </button>
           <button type="button" className="results-home-btn" onClick={onClose}>
-            إلغاء
+            تراجع
           </button>
         </div>
       </div>

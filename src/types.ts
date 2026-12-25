@@ -10,7 +10,7 @@ export type CategoryId =
 
 export type GameMode = 'name' | 'role' | 'type'
 export type RoundLength = number
-export type Screen = 'home' | 'quiz' | 'results' | 'handoff' | 'versus' | 'odd' | 'map' | 'status' | 'tourney' | 'custom' | 'body' | 'favoritesEmpty' | 'structure' | 'whoami' | 'order' | 'bigscreen' | 'album'
+export type Screen = 'home' | 'quiz' | 'results' | 'handoff' | 'versus' | 'odd' | 'map' | 'status' | 'tourney' | 'custom' | 'body' | 'favoritesEmpty' | 'structure' | 'whoami' | 'order' | 'bigscreen'
 export type Gender = 'male' | 'female'
 export type PlayKind = 'standard' | 'daily' | 'survival' | 'mistakes' | 'friend' | 'blitz' | 'versus' | 'truefalse' | 'lives' | 'custom' | 'favorites'
 

@@ -14,7 +14,9 @@ export function exportProgressCode(): string {
 
 export function parseProgressCode(code: string): Record<string, string> | null {
   try {
-    const parsed = JSON.parse(decodeURIComponent(escape(atob(code.trim())))) as { v?: unknown; data?: unknown }
+    const compact = code.replace(/\s+/g, '')
+    if (!compact) return null
+    const parsed = JSON.parse(decodeURIComponent(escape(atob(compact)))) as { v?: unknown; data?: unknown }
     if (parsed.v !== 1 || !parsed.data || typeof parsed.data !== 'object') return null
     const data = parsed.data as Record<string, unknown>
     const clean: Record<string, string> = {}

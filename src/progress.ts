@@ -3,6 +3,8 @@ import type { CategoryId } from './types'
 
 const STORAGE_KEY = 'guess-official-syria-seen'
 const LAST_ROUND_KEY = 'guess-official-syria-last-round'
+const RECENT_ROUNDS_KEY = 'guess-official-syria-recent-rounds'
+const RECENT_ROUND_LIMIT = 3
 const VALID_IDS = new Set(officials.map((item) => item.id))
 
 export type SeenStore = Record<string, string[]>
@@ -106,7 +108,32 @@ export function loadLastRoundIds(): string[] {
 
 export function saveLastRoundIds(ids: string[]): void {
   const clean = Array.from(new Set(ids.filter((id) => VALID_IDS.has(id))))
+  const rounds = loadRecentRounds()
   localStorage.setItem(LAST_ROUND_KEY, JSON.stringify(clean))
+  rounds.push(clean)
+  localStorage.setItem(RECENT_ROUNDS_KEY, JSON.stringify(rounds.slice(-RECENT_ROUND_LIMIT)))
+}
+
+function loadRecentRounds(): string[][] {
+  try {
+    const raw = localStorage.getItem(RECENT_ROUNDS_KEY)
+    if (!raw) {
+      const last = loadLastRoundIds()
+      return last.length ? [last] : []
+    }
+    const parsed = JSON.parse(raw) as unknown
+    if (!Array.isArray(parsed)) return []
+    return parsed
+      .filter((round): round is unknown[] => Array.isArray(round))
+      .map((round) => round.filter((id): id is string => typeof id === 'string' && VALID_IDS.has(id)))
+      .slice(-RECENT_ROUND_LIMIT)
+  } catch {
+    return []
+  }
+}
+
+export function loadRecentOfficialIds(): string[] {
+  return Array.from(new Set(loadRecentRounds().flat()))
 }
 
 export function seenIdsFor(

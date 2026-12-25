@@ -1,4 +1,4 @@
-import { formatAnswerSeconds, formatSpeed, modeLabel, SHARE_URL } from './game'
+import { displayName, formatAnswerSeconds, formatSpeed, modeLabel, SHARE_URL } from './game'
 import type { MilitaryRankId } from './records'
 import type { AnswerRecord, GameConfig } from './types'
 
@@ -217,7 +217,7 @@ export async function renderResultCard(input: ResultCardInput): Promise<Blob> {
     input.answers.forEach((item, index) => {
       const mark = item.correct ? '✓' : item.skipped ? '–' : '✕'
       const seconds = item.skipped ? 'تخطّي' : item.timedOut ? 'انتهى الوقت' : formatAnswerSeconds(item.responseMs)
-      ctx.fillText(`${index + 1}. ${mark} ${item.official.name} · ${seconds}`, 540, 1170 + index * 42)
+      ctx.fillText(`${index + 1}. ${mark} ${displayName(item.official)} · ${seconds}`, 540, 1170 + index * 42)
     })
   }
 

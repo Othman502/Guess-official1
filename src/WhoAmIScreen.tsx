@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
-import { officials, photoUrl, questionsFromOfficials, shuffle } from './game'
+import { useEffect, useMemo, useState } from 'react'
+import { displayName, officials, photoUrl, pickAvoidingRecent, questionsFromOfficials } from './game'
+import { loadRecentOfficialIds, saveLastRoundIds } from './progress'
 import { hapticCorrect, hapticWrong } from './utils/haptics'
 import { playCorrect, playWrong } from './utils/sound'
 import type { Official } from './types'
@@ -19,7 +20,10 @@ export function WhoAmIScreen({
   onExit: () => void
   onCorrect: () => void
 }) {
-  const deck = useMemo(() => questionsFromOfficials(shuffle(officials).slice(0, ROUND), 'name'), [])
+  const deck = useMemo(() => questionsFromOfficials(pickAvoidingRecent(officials, ROUND, loadRecentOfficialIds()), 'name'), [])
+  useEffect(() => {
+    saveLastRoundIds(deck.map((question) => question.official.id))
+  }, [deck])
   const [index, setIndex] = useState(0)
   const [stage, setStage] = useState(1)
   const [score, setScore] = useState(0)
@@ -91,7 +95,7 @@ export function WhoAmIScreen({
           const state = !picked ? '' : option.id === question.official.id ? 'correct' : option.id === picked ? 'wrong' : ''
           return (
             <button key={option.id} type="button" className={state} disabled={Boolean(picked)} onClick={() => choose(option.id)}>
-              {option.name}
+              {displayName(option)}
             </button>
           )
         })}

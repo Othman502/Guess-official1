@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
-import { officials, photoUrl, questionsFromOfficials, shuffle } from './game'
+import { useEffect, useMemo, useState } from 'react'
+import { displayName, officials, photoUrl, pickAvoidingRecent, questionsFromOfficials } from './game'
+import { loadRecentOfficialIds, saveLastRoundIds } from './progress'
 import type { Official } from './types'
 
 export function BigScreen({ onExit }: { onExit: () => void }) {
@@ -8,7 +9,10 @@ export function BigScreen({ onExit }: { onExit: () => void }) {
   const [started, setStarted] = useState(false)
   const [scores, setScores] = useState<number[]>([0, 0])
   const [turn, setTurn] = useState(0)
-  const deck = useMemo(() => questionsFromOfficials(shuffle(officials).slice(0, 10), 'name'), [])
+  const deck = useMemo(() => questionsFromOfficials(pickAvoidingRecent(officials, 10, loadRecentOfficialIds()), 'name'), [])
+  useEffect(() => {
+    saveLastRoundIds(deck.map((question) => question.official.id))
+  }, [deck])
   const [index, setIndex] = useState(0)
   const [revealed, setRevealed] = useState(false)
   const question = deck[index]
@@ -104,7 +108,7 @@ export function BigScreen({ onExit }: { onExit: () => void }) {
       <div className="big-choices">
         {question.options.map((option: Official) => (
           <div key={option.id} className={revealed && option.id === question.official.id ? 'is-answer' : ''}>
-            {revealed ? option.name : '؟'}
+            {revealed ? displayName(option) : '؟'}
           </div>
         ))}
       </div>

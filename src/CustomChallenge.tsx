@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { CATEGORY_PILL_LABELS, customChallengeUrl, officials, PLAYABLE_CATEGORIES, sortOfficialsByArabicName } from './game'
+import { CATEGORY_PILL_LABELS, customChallengeUrl, displayName, officials, PLAYABLE_CATEGORIES, sortOfficialsByArabicName } from './game'
 import type { CategoryId } from './types'
 
 export function CustomChallenge({
@@ -95,7 +95,7 @@ export function CustomChallenge({
                 onChange={() => toggle(official.id)}
               />
               <span>
-                <strong>{official.name}</strong>
+                <strong>{displayName(official)}</strong>
                 <em>{official.title}</em>
               </span>
             </label>

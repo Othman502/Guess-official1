@@ -463,7 +463,6 @@ export function resetPlayProgress() {
     SURVIVAL_BEST_KEY,
     MISTAKES_KEY,
     MISTAKE_COUNTS_KEY,
-    BADGES_KEY,
     MINISTERS_KEY,
     ROUNDS_KEY,
     CATEGORIES_KEY,
@@ -471,9 +470,11 @@ export function resetPlayProgress() {
     'guess-official-syria-blitz-board',
     'guess-official-syria-stats',
     'guess-official-syria-match-best',
-    'guess-official-syria-xp',
     'guess-official-syria-daily-streak',
     'guess-official-syria-lives-best',
+    'guess-official-syria-recent-rounds',
+    'guess-official-syria-paused-round',
+    'guess-official-syria-correct-rates',
   ]
   try {
     for (const key of keys) localStorage.removeItem(key)

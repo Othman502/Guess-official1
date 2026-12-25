@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { officials, photoUrl, shuffle } from './game'
+import { displayName, officials, photoUrl, pickAvoidingRecent, shuffle } from './game'
+import { loadRecentOfficialIds, saveLastRoundIds } from './progress'
 import { playCorrect, playWrong } from './utils/sound'
 import type { Official } from './types'
 
@@ -7,12 +8,13 @@ const ROUND_COUNT = 8
 const TIMER_SECONDS = 5
 
 function buildDeck(): Official[] {
-  const former = officials.filter((item) => item.isFormer)
-  const current = shuffle(officials.filter((item) => !item.isFormer))
-  const half = Math.ceil(ROUND_COUNT / 2)
-  const formerPicks = Array.from({ length: half }, (_, index) => former[index % Math.max(former.length, 1)]).filter(Boolean)
-  const currentPicks = current.slice(0, ROUND_COUNT - formerPicks.length)
-  return shuffle([...formerPicks, ...currentPicks])
+  const former = pickAvoidingRecent(officials.filter((item) => item.isFormer), Math.ceil(ROUND_COUNT / 2), loadRecentOfficialIds())
+  const current = pickAvoidingRecent(
+    officials.filter((item) => !item.isFormer),
+    ROUND_COUNT - former.length,
+    loadRecentOfficialIds(),
+  )
+  return shuffle([...former, ...current])
 }
 
 export function StatusScreen({
@@ -23,6 +25,9 @@ export function StatusScreen({
   onCorrect: () => void
 }) {
   const deck = useMemo(() => buildDeck(), [])
+  useEffect(() => {
+    saveLastRoundIds(deck.map((item) => item.id))
+  }, [deck])
   const [index, setIndex] = useState(0)
   const [score, setScore] = useState(0)
   const [picked, setPicked] = useState<'current' | 'former' | 'timeout' | null>(null)
@@ -74,7 +79,7 @@ export function StatusScreen({
         <>
           <div className="status-card">
             <img src={photoUrl(current)} alt="" />
-            <strong>{current.name}</strong>
+            <strong>{displayName(current)}</strong>
             <span>{current.title}</span>
           </div>
           <div className="status-actions">

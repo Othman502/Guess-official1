@@ -648,7 +648,7 @@ export function saveCelebratedRankMin(min: number) {
 }
 
 export function resetExtraProgress() {
-  const keys = [LEADERBOARD_KEY, STATS_KEY, MATCH_BEST_KEY, MASTERY_KEY, XP_KEY, XP_UNIT_KEY, DAILY_STREAK_KEY, LIVES_BEST_KEY, CELEBRATED_RANK_KEY]
+  const keys = [LEADERBOARD_KEY, STATS_KEY, MATCH_BEST_KEY, MASTERY_KEY, DAILY_STREAK_KEY, LIVES_BEST_KEY]
   try {
     for (const key of keys) localStorage.removeItem(key)
   } catch {

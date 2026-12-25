@@ -74,6 +74,13 @@ export function photoUrl(official: Official): string {
   return `/${official.photo}`
 }
 
+export function pickAvoidingRecent(pool: Official[], count: number, recentIds: string[] = [], rand: () => number = Math.random): Official[] {
+  const recent = new Set(recentIds)
+  const fresh = shuffle(pool.filter((item) => !recent.has(item.id)), rand)
+  const stale = shuffle(pool.filter((item) => recent.has(item.id)), rand)
+  return [...fresh, ...stale].slice(0, Math.min(count, pool.length))
+}
+
 export function shuffle<T>(items: T[], rand: () => number = Math.random): T[] {
   const copy = [...items]
   for (let i = copy.length - 1; i > 0; i -= 1) {
@@ -444,14 +451,53 @@ export function bodyChoicesFor(
 export function buildBodyQuestions(
   count = 8,
   rand: () => number = Math.random,
+  recentIds: string[] = [],
 ): BodyQuestion[] {
-  return shuffle(officials, rand)
-    .slice(0, Math.min(count, officials.length))
+  return pickAvoidingRecent(officials, count, recentIds, rand)
     .map((official) => bodyChoicesFor(official, rand))
 }
 
+const DISPLAY_PREFIXES = [
+  'العميد الركن',
+  'اللواء الركن',
+  'العميد',
+  'اللواء',
+  'الدكتور',
+  'الدكتورة',
+  'المهندس',
+  'المهندسة',
+  'القاضي',
+  'الشيخ',
+  'السيد',
+  'السيدة',
+  'د.',
+  'د ',
+]
+
+/** Bare personal name for UI. Underlying roster names stay unchanged. */
+export function displayName(official: Official | string): string {
+  let name = (typeof official === 'string' ? official : official.name).trim()
+  name = name.replace(/\s*[([][^)\]]*[)\]]\s*/g, ' ').replace(/\s*[«"“][^»"”]*[»"”]\s*/g, ' ').replace(/\s+/g, ' ').trim()
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const prefix of DISPLAY_PREFIXES) {
+      if (name === prefix) continue
+      if (name.startsWith(prefix)) {
+        const rest = name.slice(prefix.length).replace(/^[.\s]+/, '').trim()
+        if (rest) {
+          name = rest
+          changed = true
+          break
+        }
+      }
+    }
+  }
+  return name
+}
+
 export function optionLabel(official: Official, mode: GameMode): string {
-  return mode === 'name' || mode === 'role' ? official.name : official.title
+  return mode === 'name' || mode === 'role' ? displayName(official) : official.title
 }
 
 export function pickDistractors(
@@ -460,6 +506,7 @@ export function pickDistractors(
   usedAnswerIds: Set<string>,
   usedDistractorIds: Set<string>,
   rand: () => number = Math.random,
+  sameSector = false,
 ): Official[] {
   const wantFemale = isFemaleOfficial(correct)
   const sameGender = pool.filter(
@@ -469,12 +516,21 @@ export function pickDistractors(
     !usedAnswerIds.has(item.id) && !usedDistractorIds.has(item.id)
   const notPreviousAnswer = (item: Official) => !usedAnswerIds.has(item.id)
 
-  const tiers = [
-    sameGender.filter((item) => unused(item) && item.category === correct.category),
-    sameGender.filter((item) => unused(item)),
-    sameGender.filter((item) => notPreviousAnswer(item)),
-    sameGender,
-  ]
+  const sameSectorGender = sameGender.filter((item) => item.category === correct.category)
+  const tiers = sameSector
+    ? [
+        sameSectorGender.filter((item) => unused(item)),
+        sameSectorGender.filter((item) => notPreviousAnswer(item)),
+        sameSectorGender,
+        sameGender.filter((item) => unused(item)),
+        sameGender,
+      ]
+    : [
+        sameGender.filter((item) => unused(item) && item.category === correct.category),
+        sameGender.filter((item) => unused(item)),
+        sameGender.filter((item) => notPreviousAnswer(item)),
+        sameGender,
+      ]
 
   const picked: Official[] = []
   const seen = new Set<string>([correct.id])
@@ -601,12 +657,13 @@ export function questionsFromOfficials(
   picked: Official[],
   mode: GameMode,
   rand: () => number = Math.random,
+  sameSector = false,
 ): QuizQuestion[] {
   const usedAnswerIds = new Set<string>()
   const usedDistractorIds = new Set<string>()
 
   return picked.map((official) => {
-    const distractors = pickDistractors(official, officials, usedAnswerIds, usedDistractorIds, rand)
+    const distractors = pickDistractors(official, officials, usedAnswerIds, usedDistractorIds, rand, sameSector)
     usedAnswerIds.add(official.id)
     for (const distractor of distractors) usedDistractorIds.add(distractor.id)
     return {
@@ -685,7 +742,44 @@ export function officialInfoLine(official: Official): string {
 export function blurBonusFor(responseMs: number | null, budgetMs: number, correct: boolean): number {
   if (!correct || responseMs == null || budgetMs <= 0) return 0
   const remaining = Math.max(0, 1 - responseMs / budgetMs)
-  return Math.round(remaining * 10)
+  if (remaining < 0.4) return Math.round(remaining * 4)
+  return Math.round(remaining * 8)
+}
+
+export type ZoomDifficulty = 'easy' | 'medium' | 'hard'
+
+export const ZOOM_ORIGINS = ['18% 34%', '82% 34%', '50% 16%', '46% 80%', '8% 52%', '92% 46%'] as const
+
+export function zoomOriginFor(officialId: string, index: number): string {
+  let hash = 0
+  const key = `${officialId}:${index}`
+  for (let i = 0; i < key.length; i += 1) hash = (hash * 31 + key.charCodeAt(i)) >>> 0
+  return ZOOM_ORIGINS[hash % ZOOM_ORIGINS.length]
+}
+
+export function zoomScales(difficulty: ZoomDifficulty): number[] {
+  if (difficulty === 'easy') return [5, 3.7, 2.6, 1.7, 1]
+  if (difficulty === 'hard') return [6, 4.8, 3.6, 2.6, 1.7, 1]
+  return [5.5, 4.2, 3.1, 2.2, 1.4, 1]
+}
+
+export function zoomStepIndex(timeLeft: number, budget: number, steps: number): number {
+  if (budget <= 0 || steps <= 1) return Math.max(0, steps - 1)
+  const elapsed = Math.max(0, Math.min(1, 1 - timeLeft / budget))
+  return Math.min(steps - 1, Math.floor(elapsed * steps))
+}
+
+export function zoomPointFactor(step: number, steps: number): number {
+  const early = Math.max(0, steps - 1 - step)
+  return 1 + early * 0.4
+}
+
+export function blurForTime(timeLeft: number, budget: number): number {
+  const steps = [30, 24, 18, 12, 6, 0]
+  if (budget <= 0) return 0
+  const elapsed = Math.max(0, Math.min(1, 1 - timeLeft / budget))
+  const index = Math.min(steps.length - 1, Math.floor(elapsed * steps.length))
+  return steps[index]
 }
 
 const HONORIFIC_TOKENS = new Set(['لواء', 'عميد', 'دكتور', 'دكتوره', 'شيخ', 'قاضي', 'ركن', 'د'])
@@ -989,7 +1083,7 @@ export function shareDetailLines(answers: AnswerRecord[]): string[] {
   return answers.map((item, index) => {
     const mark = item.correct ? '✓' : item.skipped ? '–' : '✕'
     const seconds = item.skipped ? 'تخطّي' : item.timedOut ? 'انتهى الوقت' : formatAnswerSeconds(item.responseMs)
-    return `${index + 1}. ${mark} ${item.official.name} · ${seconds}`
+    return `${index + 1}. ${mark} ${displayName(item.official)} · ${seconds}`
   })
 }
 

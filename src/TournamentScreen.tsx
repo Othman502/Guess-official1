@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { officials, photoUrl, questionsFromOfficials, shuffle } from './game'
+import { displayName, officials, photoUrl, pickAvoidingRecent, questionsFromOfficials, shuffle } from './game'
+import { loadRecentOfficialIds } from './progress'
 import { InfoTip } from './InfoTip'
 import { playCorrect, playWrong } from './utils/sound'
 import type { QuizQuestion } from './types'
@@ -111,7 +112,7 @@ export function TournamentScreen({
   }
 
   function beginTurn() {
-    setQuestions(questionsFromOfficials(shuffle(officials).slice(0, 5), 'name'))
+    setQuestions(questionsFromOfficials(pickAvoidingRecent(officials, 5, loadRecentOfficialIds()), 'name'))
     setQIndex(0)
     setScore(0)
     setPicked(null)
@@ -302,7 +303,7 @@ export function TournamentScreen({
               const state = !picked ? '' : option.id === question.official.id ? 'is-correct' : picked === option.id ? 'is-wrong' : 'is-dim'
               return (
                 <button key={option.id} type="button" className={state} disabled={Boolean(picked)} onClick={() => choose(option.id)}>
-                  {option.name}
+                  {displayName(option)}
                 </button>
               )
             })}

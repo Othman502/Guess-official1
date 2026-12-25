@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { buildBodyQuestions, photoUrl, preloadPortrait, TIMER_SECONDS, type BodyQuestion } from './game'
+import { buildBodyQuestions, displayName, photoUrl, preloadPortrait, TIMER_SECONDS, type BodyQuestion } from './game'
+import { loadRecentOfficialIds, saveLastRoundIds } from './progress'
 import { hapticCorrect, hapticCountdown, hapticWrong } from './utils/haptics'
-import { playCorrect, playTimerTick, playWrong } from './utils/sound'
+import { playCorrect, playTimeout, playTimerTick, playWrong } from './utils/sound'
 import type { AnswerRecord } from './types'
 
 const CHOICE_NUMBERS = ['1', '2', '3', '4'] as const
@@ -23,7 +24,10 @@ export function BodyScreen({
   onWrong: (officialId: string) => void
   onComplete: (answers: AnswerRecord[]) => void
 }) {
-  const deck = useMemo(() => buildBodyQuestions(8), [])
+  const deck = useMemo(() => buildBodyQuestions(8, Math.random, loadRecentOfficialIds()), [])
+  useEffect(() => {
+    saveLastRoundIds(deck.map((item) => item.official.id))
+  }, [deck])
   const [index, setIndex] = useState(0)
   const [score, setScore] = useState(0)
   const [streak, setStreak] = useState(0)
@@ -96,7 +100,8 @@ export function BodyScreen({
       onCorrect()
     } else {
       setStreak(0)
-      playWrong()
+      if (timeout) playTimeout()
+      else playWrong()
       hapticWrong()
       onWrong(current.official.id)
     }
@@ -272,7 +277,7 @@ function BodyQuestionView({
                 onError={onPortraitReady}
               />
             </div>
-            <strong className="body-official-name">{official.name}</strong>
+            <strong className="body-official-name">{displayName(official)}</strong>
           </article>
           <p className="body-prompt">أي جهة يتبع؟</p>
         </div>
@@ -314,7 +319,7 @@ function BodyQuestionView({
         <aside className={`feedback ${timedOut ? 'timeout' : selectedId === answer ? 'ok' : 'bad'}`}>
           <p className="feedback-line">
             <strong>{timedOut ? 'انتهى الوقت' : selectedId === answer ? 'إجابة صحيحة ✓' : 'إجابة غير صحيحة'}</strong>
-            <span>{official.name} · {answer}</span>
+            <span>{displayName(official)} · {answer}</span>
           </p>
           <button type="button" className="primary-btn next-btn" onClick={onNext}>
             {last ? 'عرض النتيجة ←' : 'السؤال التالي ←'}

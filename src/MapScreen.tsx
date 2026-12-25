@@ -1,5 +1,6 @@
-import { useMemo, useRef, useState } from 'react'
-import { officials, photoUrl, shuffle } from './game'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { displayName, officials, photoUrl, shuffle } from './game'
+import { saveLastRoundIds } from './progress'
 import { DAMASCUS_MARKER, SYRIA_MAP_PATHS, SYRIA_MAP_VIEWBOX } from './syriaMap'
 import { playCorrect, playWrong } from './utils/sound'
 import type { Official } from './types'
@@ -36,6 +37,9 @@ export function MapScreen({
 }) {
   const answersRef = useRef<{ official: Official; correct: boolean }[]>([])
   const deck = useMemo(() => shuffle(governors()), [])
+  useEffect(() => {
+    saveLastRoundIds(deck.map((item) => item.id))
+  }, [deck])
   const [index, setIndex] = useState(0)
   const [score, setScore] = useState(0)
   const [picked, setPicked] = useState<string | null>(null)
@@ -95,7 +99,7 @@ export function MapScreen({
           <div className="map-governor">
             <img src={photoUrl(current)} alt="" />
             <div>
-              <strong>{current.name}</strong>
+              <strong>{displayName(current)}</strong>
               <span>{current.title}</span>
             </div>
           </div>
