@@ -6579,6 +6579,123 @@ html.theme-dark .promotion-kicker {
   }
 }
 
+.home-setup,
+.home-more {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: #fbf9f4;
+  border: 1.5px solid #988561;
+  color: #260f14;
+}
+
+.home-setup-toggle,
+.home-more-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: #260f14;
+  padding: 2px 0;
+  font-weight: 400;
+  text-align: right;
+}
+
+.home-setup-toggle span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.home-setup-toggle strong,
+.home-more-toggle span {
+  font-weight: 400;
+  color: #260f14;
+}
+
+.home-setup-toggle em {
+  font-style: normal;
+  color: #4a151e;
+  font-size: 0.78rem;
+}
+
+.home-setup-body {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.home-setup-body h2 {
+  margin: 4px 0 0;
+  font-size: 0.95rem;
+  color: #4a151e;
+  font-weight: 400;
+}
+
+.home-more-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.home-more-grid .rules-btn,
+.home-more-grid .search-btn,
+.home-more-grid .badges-btn {
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 6px;
+  font-size: 0.78rem;
+  white-space: normal;
+  text-align: center;
+}
+
+.home-more-grid .timer-note {
+  grid-column: 1 / -1;
+}
+
+.start-dock-summary {
+  margin: 0 0 8px;
+  text-align: center;
+  color: #4a151e;
+  font-size: 0.78rem;
+  font-weight: 400;
+}
+
+html.theme-dark .home-setup,
+html.theme-dark .home-more {
+  background: var(--dm-panel);
+  color: var(--dm-panel-ink);
+  border-color: var(--dm-border);
+}
+
+html.theme-dark .home-setup-toggle,
+html.theme-dark .home-more-toggle,
+html.theme-dark .home-setup-toggle strong,
+html.theme-dark .home-more-toggle span,
+html.theme-dark .home-setup-body h2 {
+  color: var(--dm-panel-ink);
+}
+
+html.theme-dark .home-setup-toggle em,
+html.theme-dark .start-dock-summary,
+html.theme-dark .home-setup .hint-line,
+html.theme-dark .home-setup .exclude-box p {
+  color: var(--dm-panel-muted);
+}
+
+html.theme-dark .other-modes-toggle,
+html.theme-dark .other-modes-toggle strong,
+html.theme-dark .other-modes-toggle span {
+  background: var(--dm-card);
+  color: var(--dm-card-ink);
+  border-color: var(--dm-border);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .promotion-glow,
   .promotion-card .rank-insignia {

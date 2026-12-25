@@ -2646,6 +2646,8 @@ function HomeScreen({
     currentOnly,
   )
   const [optionsOpen, setOptionsOpen] = useState(false)
+  const [setupOpen, setSetupOpen] = useState(customCount >= 2)
+  const [moreOpen, setMoreOpen] = useState(false)
   const lengthOptions = roundLengthOptions(poolSize, customCount >= 2 ? 'all' : config.category)
   const [multiPick, setMultiPick] = useState(customCount >= 2)
   const rank = rankForXp(xp)
@@ -2671,6 +2673,7 @@ function HomeScreen({
 
   useEffect(() => {
     if (!focusCategories) return
+    setSetupOpen(true)
     const panel = document.getElementById('category-panel')
     panel?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })
     const heading = panel?.querySelector('h2')
@@ -2768,34 +2771,6 @@ function HomeScreen({
           <span style={{ width: `${discoveryPercent}%` }} />
         </div>
       </section>
-
-      <div className="home-toolbar">
-        <div className="home-toolbar-actions">
-          <button type="button" className="rules-btn" onClick={onOpenRules}>
-            <RulesIcon />
-            قوانين
-          </button>
-          <button type="button" className="search-btn" onClick={onOpenSearch}>
-            بحث سريع 🔍
-          </button>
-          <button type="button" className="badges-btn" onClick={onOpenBadges}>
-            أوسمتي {badgeCount}/{BADGES.length}
-          </button>
-          <button type="button" className="badges-btn" onClick={onOpenStats}>
-            إحصائياتي
-          </button>
-          <button type="button" className="badges-btn" onClick={onOpenEncyclopedia}>
-            الموسوعة
-          </button>
-        </div>
-        <p className="timer-note">
-          {config.mode === 'type'
-            ? 'كتابة الاسم · ١٢ ثانية لكل صورة'
-            : config.rapidChallenge
-              ? 'تحدّي سريع · ٣ ثوانٍ لكل سؤال'
-              : 'عداد الوقت إجباري · 7 ثوانٍ لكل سؤال'}
-        </p>
-      </div>
 
       <section className="panel panel-modes">
         <h2>أنماط اللعب</h2>
@@ -3107,6 +3082,7 @@ function HomeScreen({
                   type="button"
                   onClick={() => {
                     setMultiPick(true)
+                    setSetupOpen(true)
                     onToggleOtherModes()
                     window.setTimeout(() => {
                       document.getElementById('category-panel')?.scrollIntoView({
@@ -3221,7 +3197,29 @@ function HomeScreen({
       </section>
       )}
 
-      <section className="panel panel-categories" id="category-panel">
+      <section className={`home-setup ${setupOpen ? 'is-open' : ''}`} id="category-panel">
+        <button
+          type="button"
+          className="home-setup-toggle"
+          aria-expanded={setupOpen}
+          onClick={() => setSetupOpen((prev) => !prev)}
+        >
+          <span>
+            <strong>تجهيز الجولة</strong>
+            <em>
+              {multiPick
+                ? customCount >= 2
+                  ? `${customCount} فئات`
+                  : 'اختر فئتين أو أكثر'
+                : CATEGORY_PILL_LABELS[config.category]}
+              {' · '}
+              {questionCountPhrase(roundSize)}
+            </em>
+          </span>
+          <span className="play-options-arrow" aria-hidden="true">{setupOpen ? '▴' : '▾'}</span>
+        </button>
+        {setupOpen && (
+        <div className="home-setup-body">
         <h2 tabIndex={-1}>الفئة</h2>
         <div className="pills" role="group" aria-label="تصفية الفئة">
           {CATEGORY_ORDER.map((category) => {
@@ -3347,9 +3345,6 @@ function HomeScreen({
             </div>
           </div>
         )}
-      </section>
-
-      <section className="panel panel-count">
         <h2>عدد الأسئلة</h2>
         <div
           className="segmented"
@@ -3371,19 +3366,64 @@ function HomeScreen({
           {' · '}
           التلميحات المتاحة: {config.rapidChallenge ? 'بدون تلميحات' : hintsForRound(roundSize)}
         </p>
-        <div className="discovery-row">
-          <span className="badge discovery">
-            تم اكتشاف {discovery.seen} من {discovery.total} شخصية
-          </span>
-          {discovery.seen > 0 && (
-            <button type="button" className="text-btn tiny-reset" onClick={onResetProgress}>
-              إعادة التقدّم
-            </button>
-          )}
+        {discovery.seen > 0 && (
+          <button type="button" className="text-btn tiny-reset" onClick={onResetProgress}>
+            إعادة تقدّم الفئة
+          </button>
+        )}
         </div>
+        )}
+      </section>
+
+      <section className={`home-more ${moreOpen ? 'is-open' : ''}`}>
+        <button
+          type="button"
+          className="home-more-toggle"
+          aria-expanded={moreOpen}
+          onClick={() => setMoreOpen((prev) => !prev)}
+        >
+          <span>المزيد</span>
+          <span className="play-options-arrow" aria-hidden="true">{moreOpen ? '▴' : '▾'}</span>
+        </button>
+        {moreOpen && (
+          <div className="home-more-grid">
+            <button type="button" className="rules-btn" onClick={onOpenRules}>
+              <RulesIcon />
+              قوانين
+            </button>
+            <button type="button" className="search-btn" onClick={onOpenSearch}>
+              بحث سريع
+            </button>
+            <button type="button" className="badges-btn" onClick={onOpenBadges}>
+              أوسمتي {badgeCount}/{BADGES.length}
+            </button>
+            <button type="button" className="badges-btn" onClick={onOpenStats}>
+              إحصائياتي
+            </button>
+            <button type="button" className="badges-btn" onClick={onOpenEncyclopedia}>
+              الموسوعة
+            </button>
+            <p className="timer-note">
+              {config.mode === 'type'
+                ? 'كتابة الاسم · ١٢ ثانية لكل صورة'
+                : config.rapidChallenge
+                  ? 'تحدّي سريع · ٣ ثوانٍ لكل سؤال'
+                  : 'عداد الوقت إجباري · 7 ثوانٍ لكل سؤال'}
+            </p>
+          </div>
+        )}
       </section>
 
       <div className="start-dock">
+        <p className="start-dock-summary">
+          {modeLabel(config.mode)}
+          {' · '}
+          {multiPick && customCount >= 2
+            ? `${customCount} فئات`
+            : CATEGORY_PILL_LABELS[config.category]}
+          {' · '}
+          {questionCountPhrase(roundSize)}
+        </p>
         <button
           type="button"
           className="primary-btn start-btn"
