@@ -7835,10 +7835,18 @@ html.theme-dark .structure-group li {
 
 html.theme-dark .welcome-card h2,
 html.theme-dark .welcome-card p,
-html.theme-dark .structure-lead,
-html.theme-dark .structure-group h2,
-html.theme-dark .structure-group em,
 html.theme-dark .official-mini-card span {
+  color: var(--dm-card-ink);
+}
+
+html.theme-dark .structure-lead,
+html.theme-dark .structure-group h2 {
+  color: var(--dm-ink);
+}
+
+html.theme-dark .structure-group li,
+html.theme-dark .structure-group strong,
+html.theme-dark .structure-group em {
   color: var(--dm-card-ink);
 }
 

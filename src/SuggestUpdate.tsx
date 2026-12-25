@@ -81,7 +81,9 @@ export function SuggestUpdate() {
     <>
       <a className="suggest-link" href={DM_HREF} target="_blank" rel="noreferrer" onClick={onContact}>
         <XIcon />
-        <span>تواصل واقتراح عبر الخاص (@liuxnc)</span>
+        <span>
+          تواصل واقتراح عبر الخاص (<bdi dir="ltr">@liuxnc</bdi>)
+        </span>
       </a>
       <FooterToast message={toast} />
     </>

@@ -4709,8 +4709,9 @@ function QuizScreen({
           {officialCardOpen && (
             <div className="official-mini-card">
               <strong>{official.name}</strong>
-              <span>{official.title}</span>
               <span>
+                {official.title}
+                {' · '}
                 {official.categoryLabel}
                 {official.governorate ? ` · ${official.governorate}` : ''}
               </span>
@@ -5111,7 +5112,7 @@ function ResultsScreen({
               </button>
               <button type="button" className="share-sheet-item" onClick={makeStoryCard}>
                 <span className="share-sheet-ic"><ImageIcon /></span>
-                <span>صورة قصة 1080×1920</span>
+                <span>صورة قصة <bdi dir="ltr">1080×1920</bdi></span>
                 <span className="share-sheet-chev" aria-hidden="true">‹</span>
               </button>
             </div>
