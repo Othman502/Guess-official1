@@ -1540,6 +1540,7 @@ function App() {
     setOtherModesOpen(false)
     setOtherModesClosing(false)
     setPlayOrigin('home')
+    setConfig((current) => ({ ...current, rapidChallenge: false }))
     setScreen('home')
   }
 
@@ -1547,6 +1548,7 @@ function App() {
     stopTimer()
     clearPausedRound()
     setFocusCategories(false)
+    setConfig((current) => ({ ...current, rapidChallenge: false }))
     if (playOrigin === 'extraModes') {
       setOtherModesOpen(true)
       setScreen('home')
@@ -1726,9 +1728,23 @@ function App() {
               ...config,
               currentOnly,
               playKind: 'blitz',
+              rapidChallenge: false,
               blitzSeconds: 60,
               dailyDate: null,
               friend: null,
+            })
+          }}
+          onStartRapid={() => {
+            void unlockAudio()
+            setPlayOrigin('extraModes')
+            startRound({
+              ...config,
+              currentOnly,
+              playKind: 'standard',
+              rapidChallenge: true,
+              dailyDate: null,
+              friend: null,
+              blitzSeconds: null,
             })
           }}
           onOpenLeaderboard={() => setLeaderboardOpen(true)}
@@ -1979,6 +1995,7 @@ function App() {
               ...config,
               currentOnly,
               playKind: 'standard',
+              rapidChallenge: false,
               dailyDate: null,
               friend: null,
               blitzSeconds: null,
@@ -2509,6 +2526,7 @@ function HomeScreen({
   seenIds,
   mistakeCounts,
   onStartBlitz,
+  onStartRapid,
   onOpenLeaderboard,
   onOpenVersus,
   onStartMatch,
@@ -2576,6 +2594,7 @@ function HomeScreen({
   calmTraining: boolean
   onToggleCalm: () => void
   onStartBlitz: () => void
+  onStartRapid: () => void
   onOpenLeaderboard: () => void
   onOpenVersus: () => void
   onStartMatch: () => void
@@ -2823,7 +2842,6 @@ function HomeScreen({
         {!optionsOpen && (
           <div className="play-options-summary">
             {showCategoryOnPortrait && <span>فئة المسؤول</span>}
-            {config.rapidChallenge && <span>تحدّي سريع</span>}
             {autoAdvance && <span>انتقال تلقائي</span>}
             {currentOnly && <span>الحاليون فقط</span>}
             {quickInfo && <span>لمحة سريعة</span>}
@@ -2832,7 +2850,7 @@ function HomeScreen({
             {showPositionField && <span>المنصب ظاهر</span>}
             {showGovernorateField && <span>المحافظة ظاهرة</span>}
             {bwPortraits && <span>أبيض وأسود</span>}
-            {!showCategoryOnPortrait && !config.rapidChallenge && !autoAdvance && !currentOnly && !calmTraining && !bwPortraits && (
+            {!showCategoryOnPortrait && !autoAdvance && !currentOnly && !calmTraining && !bwPortraits && (
               <span>خيارات الجولة الافتراضية</span>
             )}
           </div>
@@ -2885,15 +2903,6 @@ function HomeScreen({
                 onLabel="مفعّل"
                 offLabel="متوقف"
                 onToggle={onToggleQuickInfo}
-              />
-              <OptionToggle
-                id="rapid-challenge-label"
-                label="وضع التحدّي السريع"
-                hint="يجعل كل سؤال ٣ ثوانٍ ويلغي التلميحات."
-                on={config.rapidChallenge}
-                onLabel="مفعّل"
-                offLabel="متوقف"
-                onToggle={() => onChange({ ...config, rapidChallenge: !config.rapidChallenge })}
               />
               {currentOnlyNote && (
                 <p className="play-options-note">هذه الفئة فيها أقل من ٤ مسؤولين حاليين، لذلك تظهر المناصب السابقة أيضاً.</p>
@@ -2983,6 +2992,14 @@ function HomeScreen({
           <hr className="play-options-divider" />
           <section className="special-modes-group">
             <h3>تحدّيات السرعة والبقاء</h3>
+            <article className="special-card">
+              <span className="special-card-icon" aria-hidden="true">⚡</span>
+              <strong>التحدّي السريع</strong>
+              <span>٣ ثوانٍ لكل سؤال، بلا تلميحات.</span>
+              <div className="special-card-actions">
+                <button type="button" onClick={onStartRapid}>ابدأ</button>
+              </div>
+            </article>
             <article className="special-card">
               <span className="special-card-icon" aria-hidden="true">◷</span>
               <strong>سباق الزمن</strong>
