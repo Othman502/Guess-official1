@@ -117,13 +117,13 @@ Fourteen official ranks, 25 correct answers per rank, from 0 through 325:
 - «أنماط أخرى» uses a 3-column grid on mobile, including:
   - تحدّي اليوم
   - سباق الزمن
-  - حياة واحدة، ٣ أرواح، الومضة السريعة، صح أم خطأ
+  - حياة واحدة، 3 أرواح، الومضة السريعة، صح أم خطأ
   - تحدّي الزوم، الصورة الضبابية
   - كتابة الاسم، تحدّي الدخيل، حالي أم سابق؟، جولة مخصّصة، تحدّي الأخطاء
   - أي جهة يتبع؟ — «خمّن الوزارة أو المحافظة أو الجهة التابعة للشخصية»
   - مراجعة المفضلة — «اختبر نفسك فقط بالشخصيات المحفوظة في المفضلة»
-  - المطابقة السريعة، بطاقات الذاكرة، خريطة المحافظين
-  - تحدّي صديق، تحدّي من اختيارك، مواجهة ١ ضد ١، بطولة الشلّة
+  - خمّن المحافظة
+  - تحدّي صديق، تحدّي من اختيارك، مواجهة 1 ضد 1، بطولة الشلّة
 - Zoom and Blur are standalone extra modes. They launch directly into that visual challenge and are not persisted play-option toggles.
 - Smart back: if a round started from «أنماط أخرى», the back arrow returns to «أنماط أخرى».
 - «أي جهة يتبع؟» shows the portrait and full Arabic name, with four distinct ministry, governorate, body, or sector choices: one true affiliation and three distractors.
@@ -150,7 +150,7 @@ Fourteen official ranks, 25 correct answers per rank, from 0 through 325:
 - Light / Dark, plus the four Dark palettes, cream default
 - Font size
 - Sound volume
-- Haptics / vibration, on by default, with the explanation «اهتزاز خفيف عند الإجابة، ويتصاعد عند بقاء ٣ ثوانٍ على انتهاء الوقت»
+- Haptics / vibration, on by default, with the explanation «اهتزاز خفيف عند الإجابة، ويتصاعد عند بقاء 3 ثوانٍ على انتهاء الوقت»
 - Encyclopedia and category sort order, with a one-line Arabic explanation:
   - أبجدياً (default)
   - غير المكتشفين أولاً

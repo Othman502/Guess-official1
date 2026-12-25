@@ -12,6 +12,9 @@ const MISTAKES_KEY = 'guess-official-syria-mistakes'
 const MISTAKE_COUNTS_KEY = 'guess-official-syria-mistake-counts'
 const BADGES_KEY = 'guess-official-syria-badges'
 const MINISTERS_KEY = 'guess-official-syria-correct-ministers'
+const ROUNDS_KEY = 'guess-official-syria-rounds-played'
+const CATEGORIES_KEY = 'guess-official-syria-correct-categories'
+const PERFECT_RUN_KEY = 'guess-official-syria-perfect-run'
 const DARK_KEY = 'guess-official-syria-dark'
 const DARK_PALETTE_KEY = 'guess-official-syria-dark-palette'
 
@@ -345,6 +348,64 @@ export function loadCorrectMinisters(): string[] {
   }
 }
 
+export function loadRoundsPlayed(): number {
+  try {
+    const value = Number(localStorage.getItem(ROUNDS_KEY))
+    return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0
+  } catch {
+    return 0
+  }
+}
+
+export function addRoundPlayed(): number {
+  const next = loadRoundsPlayed() + 1
+  try {
+    localStorage.setItem(ROUNDS_KEY, String(next))
+  } catch {
+    // Round count stays in memory if storage is unavailable.
+  }
+  return next
+}
+
+export function loadCorrectCategories(): string[] {
+  try {
+    const raw = localStorage.getItem(CATEGORIES_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw) as unknown
+    if (!Array.isArray(parsed)) return []
+    return Array.from(new Set(parsed.filter((id): id is string => typeof id === 'string')))
+  } catch {
+    return []
+  }
+}
+
+export function saveCorrectCategories(ids: string[]) {
+  const clean = Array.from(new Set(ids))
+  try {
+    localStorage.setItem(CATEGORIES_KEY, JSON.stringify(clean))
+  } catch {
+    // Category progress stays in memory if storage is unavailable.
+  }
+  return clean
+}
+
+export function loadPerfectRun(): number {
+  try {
+    const value = Number(localStorage.getItem(PERFECT_RUN_KEY))
+    return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0
+  } catch {
+    return 0
+  }
+}
+
+export function savePerfectRun(value: number) {
+  try {
+    localStorage.setItem(PERFECT_RUN_KEY, String(Math.max(0, Math.floor(value))))
+  } catch {
+    // Perfect-run count stays in memory if storage is unavailable.
+  }
+}
+
 export function loadDarkMode(): boolean {
   return loadFlag(DARK_KEY, false)
 }
@@ -404,6 +465,9 @@ export function resetPlayProgress() {
     MISTAKE_COUNTS_KEY,
     BADGES_KEY,
     MINISTERS_KEY,
+    ROUNDS_KEY,
+    CATEGORIES_KEY,
+    PERFECT_RUN_KEY,
     'guess-official-syria-blitz-board',
     'guess-official-syria-stats',
     'guess-official-syria-match-best',

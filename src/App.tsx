@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import {
   EXIT_RESUME_BONUS,
@@ -59,7 +59,7 @@ import {
   saveLastRoundIds,
   seenIdsFor,
 } from './progress'
-import { BADGES, evaluateBadges, type BadgeDef } from './badges'
+import { BADGES, badgeProgress, evaluateBadges, highestHonorific, type BadgeDef } from './badges'
 import {
   loadAutoAdvance,
   loadBestScore,
@@ -111,17 +111,16 @@ import {
   setHapticsEnabled,
 } from './utils/haptics'
 import { Encyclopedia } from './Encyclopedia'
-import { MatchScreen } from './MatchScreen'
 import { OddScreen } from './OddScreen'
 import { MapScreen } from './MapScreen'
 import { FlashScreen } from './FlashScreen'
 import { StatusScreen } from './StatusScreen'
-import { MemoryScreen } from './MemoryScreen'
 import { TournamentScreen } from './TournamentScreen'
 import { CustomChallenge } from './CustomChallenge'
 import { BodyScreen } from './BodyScreen'
 import { SuggestUpdate } from './SuggestUpdate'
 import { RankInsignia } from './RankInsignia'
+import { InfoTip } from './InfoTip'
 import { renderResultCard, shareResultCard } from './resultCard'
 import {
   loadCalmTraining,
@@ -233,11 +232,11 @@ const RULE_SECTIONS: Array<{
       },
       {
         title: 'من صاحب المنصب؟',
-        text: 'يظهر المنصب وتختار صاحبه من أربع صور. العدّاد الافتراضي ٧ ثوانٍ لكل سؤال، ويبدأ بعد تحميل الصورة.',
+        text: 'يظهر المنصب وتختار صاحبه من أربع صور. العدّاد الافتراضي 7 ثوانٍ لكل سؤال، ويبدأ بعد تحميل الصورة.',
       },
       {
         title: 'الجولة والفئات',
-        text: 'اختر من ٥ إلى ٣٠ سؤالاً، أو فئة واحدة، أو استبعد فئات. فئة المسؤول مخفية عن صورته ما لم تفعّل إظهارها. سهم الفئة يعرض الشخصيات أبجدياً.',
+        text: 'اختر من 5 إلى 30 سؤالاً، أو فئة واحدة، أو استبعد فئات. فئة المسؤول مخفية عن صورته ما لم تفعّل إظهارها. سهم الفئة يعرض الشخصيات أبجدياً.',
       },
       {
         title: 'منع التكرار التلقائي',
@@ -252,43 +251,35 @@ const RULE_SECTIONS: Array<{
     items: [
       {
         title: 'التحدّي السريع',
-        text: '٣ ثوانٍ لكل سؤال، بلا تلميحات وبلا ٥٠/٥٠.',
+        text: '3 ثوانٍ لكل سؤال، بلا تلميحات وبلا حذف إجابتين.',
       },
       {
         title: 'تحدّي اليوم',
-        text: '٥ شخصيات ثابتة لكل يوم. إكمال التحدّي يحفظ النتيجة ويزيد سلسلة الأيام 🔥.',
+        text: '5 شخصيات ثابتة لكل يوم. إكمال التحدّي يحفظ النتيجة ويزيد سلسلة الأيام 🔥.',
       },
       {
         title: 'سباق الزمن',
-        text: '٦٠ ثانية فقط. الساعة تتوقف بعد كل إجابة وأثناء الانتقال، وتعود عندما يصبح السؤال التالي جاهزاً. كل إجابة صحيحة تضيف ثانية واحدة، والخطأ لا ينهي الجولة. قائمة أفضل ١٠ واحدة لمدة ٦٠ ثانية.',
+        text: '60 ثانية فقط. الساعة تتوقف بعد كل إجابة وأثناء الانتقال، وتعود عندما يصبح السؤال التالي جاهزاً. كل إجابة صحيحة تضيف ثانية واحدة، والخطأ لا ينهي الجولة. قائمة أفضل 10 واحدة لمدة 60 ثانية.',
       },
       {
-        title: 'حياة واحدة (البقاء) و٣ أرواح',
-        text: 'حياة واحدة: أول خطأ أو انتهاء وقت ينهي الجولة. ٣ أرواح: الجولة تستمر حتى تنفد الأرواح الثلاث.',
+        title: 'حياة واحدة (البقاء) و3 أرواح',
+        text: 'حياة واحدة: أول خطأ أو انتهاء وقت ينهي الجولة. 3 أرواح: الجولة تستمر حتى تنفد الأرواح الثلاث.',
       },
       {
         title: 'كتابة الاسم (للخبراء)',
-        text: '١٢ ثانية لكتابة الاسم. يُقبل أي اسم واحد من الاسم الكامل، مع التسامح بأخطاء الحروف والهمزات والـ التعريف. الرتبة وحدها مثل «العميد» لا تكفي.',
+        text: '12 ثانية لكتابة الاسم. يُقبل أي اسم واحد من الاسم الكامل، مع التسامح بأخطاء الحروف والهمزات والـ التعريف. الرتبة وحدها مثل «العميد» لا تكفي.',
       },
       {
         title: 'صح أم خطأ',
-        text: '٤ ثوانٍ لتقرير إن كان الاسم والمنصب صحيحين أو مأخوذين من شخصية أخرى.',
+        text: '4 ثوانٍ لتقرير إن كان الاسم والمنصب صحيحين أو مأخوذين من شخصية أخرى.',
       },
       {
         title: 'تحدّي الدخيل',
         text: 'أربع صور: ثلاث من فئة واحدة وواحدة خارج الفئة. اختر الدخيل.',
       },
       {
-        title: 'خريطة المحافظين',
-        text: 'تظهر محافظة على الخريطة، وتختار المحافظ الصحيح.',
-      },
-      {
-        title: 'المطابقة السريعة (٤×٤)',
-        text: 'اربط ٤ وجوه بـ ٤ أسماء عبر ٣ جولات.',
-      },
-      {
-        title: 'بطاقات الذاكرة',
-        text: '١٢ بطاقة: ٦ وجوه و٦ مناصب. اقلب بطاقتين وطابق الوجه مع منصبه، مع عدّاد للحركات والوقت.',
+        title: 'خمّن المحافظة',
+        text: 'تظهر صورة المحافظ ومنصبه، وتختار محافظته من الخريطة أو من الأسماء.',
       },
       {
         title: 'الومضة السريعة',
@@ -296,7 +287,7 @@ const RULE_SECTIONS: Array<{
       },
       {
         title: 'حالي أم سابق؟',
-        text: '٥ ثوانٍ للتمييز إن كان المسؤول حالياً أو سابقاً.',
+        text: '5 ثوانٍ للتمييز إن كان المسؤول حالياً أو سابقاً.',
       },
       {
         title: 'تحدّي الزوم',
@@ -330,12 +321,12 @@ const RULE_SECTIONS: Array<{
     title: 'اللعب الجماعي وتحدّي الأصدقاء',
     items: [
       {
-        title: 'مواجهة ١ ضد ١',
-        text: 'لاعبان يتناوبان على الجوال نفسه، مع تسليم الجهاز بين الدورين، على ٥ أو ١٠ أسئلة.',
+        title: 'مواجهة 1 ضد 1',
+        text: 'لاعبان يتناوبان على الجوال نفسه، مع تسليم الجهاز بين الدورين، على 5 أو 10 أسئلة.',
       },
       {
-        title: 'بطولة الشلّة (٤ أو ٨ لاعبين)',
-        text: '٤ أو ٨ لاعبين على هاتف واحد. كل مباراة ٥ أسئلة، والفائز يتأهل حتى يظهر بطل البطولة.',
+        title: 'بطولة الشلّة (2 إلى 8 لاعبين)',
+        text: 'من لاعبين إلى 8 على هاتف واحد. كل مباراة 5 أسئلة، والفائز يتأهل حتى يظهر بطل البطولة والترتيب النهائي.',
       },
       {
         title: 'تحدّي صديق (رابط)',
@@ -343,7 +334,7 @@ const RULE_SECTIONS: Array<{
       },
       {
         title: 'تحدّي من اختيارك',
-        text: 'اختر ٥ إلى ١٠ شخصيات باليد، واكتب اسم المتحدّي، وشارك الرابط ليلعب الطرف الآخر المجموعة نفسها.',
+        text: 'اختر 5 إلى 10 شخصيات باليد، واكتب اسم المتحدّي، وشارك الرابط ليلعب الطرف الآخر المجموعة نفسها.',
       },
     ],
   },
@@ -354,10 +345,10 @@ const RULE_SECTIONS: Array<{
     items: [
       {
         title: 'تلميح',
-        text: 'تلميح واحد لكل ٥ أسئلة. استخدامه يضيف +٤ ثوانٍ للمؤقّت. يُخفى في التحدّي السريع.',
+        text: 'تلميح واحد لكل 5 أسئلة. استخدامه يضيف +4 ثوانٍ للمؤقّت. يُخفى في التحدّي السريع.',
       },
       {
-        title: '٥٠/٥٠',
+        title: 'حذف إجابتين',
         text: 'يحذف إجابتين خطأ مرة واحدة في كل جولة. غير متاح في التحدّي السريع وكتابة الاسم وصح أم خطأ.',
       },
       {
@@ -366,7 +357,7 @@ const RULE_SECTIONS: Array<{
       },
       {
         title: 'الخروج المؤقت',
-        text: 'زر الخروج أو الرجوع يوقف الجولة. شريط الرجوع يظهر لمدة ٥ ثوانٍ، وعند العودة تُضاف +٣ ثوانٍ للمؤقّت. إذا بدأت من «أنماط أخرى» يعيدك الرجوع إلى تلك القائمة.',
+        text: 'زر الخروج أو الرجوع يوقف الجولة. شريط الرجوع يظهر لمدة 5 ثوانٍ، وعند العودة تُضاف +3 ثوانٍ للمؤقّت. إذا بدأت من «أنماط أخرى» يعيدك الرجوع إلى تلك القائمة.',
       },
     ],
   },
@@ -404,7 +395,7 @@ const RULE_SECTIONS: Array<{
     items: [
       {
         title: 'نظام الرتب الدائم',
-        text: 'كل إجابة صحيحة تُحسب إجابة واحدة محفوظة على الجهاز. سُلّم الرتب العسكرية ١٤ رتبة، و٢٥ إجابة صحيحة لكل رتبة: رقيب من البداية، مساعد عند ٢٥، مساعد أول عند ٥٠، ملازم عند ٧٥، ملازم أول عند ١٠٠، نقيب عند ١٢٥، رائد عند ١٥٠، مقدّم عند ١٧٥، عقيد عند ٢٠٠، عميد عند ٢٢٥، لواء عند ٢٥٠، عماد عند ٢٧٥، عماد أول عند ٣٠٠، وفريق عند ٣٢٥. عند بلوغ رتبة جديدة تظهر بطاقة «مبروك الترقية!» مرة واحدة. اضغط شارة الرتبة في الصفحة الرئيسية لعرض السُّلّم وما تبقّى للرتبة التالية.',
+        text: 'كل إجابة صحيحة تُحسب إجابة واحدة محفوظة على الجهاز. سُلّم الرتب العسكرية 14 رتبة، و25 إجابة صحيحة لكل رتبة: رقيب من البداية، مساعد عند 25، مساعد أول عند 50، ملازم عند 75، ملازم أول عند 100، نقيب عند 125، رائد عند 150، مقدّم عند 175، عقيد عند 200، عميد عند 225، لواء عند 250، عماد عند 275، عماد أول عند 300، وفريق عند 325. عند بلوغ رتبة جديدة تظهر بطاقة «مبروك الترقية!» مرة واحدة. اضغط شارة الرتبة في الصفحة الرئيسية لعرض السُّلّم وما تبقّى للرتبة التالية.',
       },
       {
         title: 'الأوسمة',
@@ -412,7 +403,7 @@ const RULE_SECTIONS: Array<{
       },
       {
         title: 'تاج إتقان الفئة',
-        text: 'تحقيق ١٠٠٪ في جولة فئة كاملة يمنح تاجاً ذهبياً بجانب تلك الفئة.',
+        text: 'تحقيق 100٪ في جولة فئة كاملة يمنح تاجاً ذهبياً بجانب تلك الفئة.',
       },
       {
         title: 'تحدّي الأخطاء',
@@ -489,6 +480,38 @@ function useExitClose(onClose: () => void) {
   return { closing, requestClose }
 }
 
+const screenScroll = new Map<string, number>()
+
+const homeUiMemory = {
+  optionsOpen: false,
+  setupOpen: false,
+  moreOpen: false,
+  rosterCategory: null as CategoryId | 'all' | null,
+}
+
+function readScrollY() {
+  return window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0
+}
+
+function writeScrollY(y: number) {
+  window.scrollTo(0, y)
+  document.documentElement.scrollTop = y
+  document.body.scrollTop = y
+}
+
+function saveScreenScroll(screen: Screen) {
+  screenScroll.set(screen, readScrollY())
+}
+
+function restoreScreenScroll(screen: Screen) {
+  const y = screen === 'home' ? (screenScroll.get(screen) ?? 0) : 0
+  writeScrollY(y)
+  window.requestAnimationFrame(() => {
+    writeScrollY(y)
+    window.requestAnimationFrame(() => writeScrollY(y))
+  })
+}
+
 function App() {
   const [screen, setScreenState] = useState<Screen>('home')
   const screenRef = useRef<Screen>('home')
@@ -500,6 +523,7 @@ function App() {
       window.clearTimeout(screenLeaveTimer.current)
       screenLeaveTimer.current = null
     }
+    saveScreenScroll(screenRef.current)
     if (next === screenRef.current || prefersReducedMotion()) {
       screenRef.current = next
       setScreenLeaving(false)
@@ -514,6 +538,10 @@ function App() {
       setScreenLeaving(false)
     }, SCREEN_EXIT_MS)
   }
+
+  useLayoutEffect(() => {
+    restoreScreenScroll(screen)
+  }, [screen])
   const [config, setConfig] = useState<GameConfig>(() => ({
     ...DEFAULT_CONFIG,
     currentOnly: loadCurrentOnly(),
@@ -587,8 +615,6 @@ function App() {
   const [blitzSecondPulse, setBlitzSecondPulse] = useState(false)
   const [playOrigin, setPlayOrigin] = useState<'home' | 'extraModes'>('home')
   const [otherModesOpen, setOtherModesOpen] = useState(false)
-  const [otherModesClosing, setOtherModesClosing] = useState(false)
-  const otherModesCloseTimer = useRef<number | null>(null)
   const [ranksOpen, setRanksOpen] = useState(false)
   const [zoomChallenge, setZoomChallenge] = useState(false)
   const [largeFont, setLargeFont] = useState(() => loadLargeFont())
@@ -734,31 +760,8 @@ function App() {
   useEffect(() => {
     return () => {
       if (screenLeaveTimer.current) window.clearTimeout(screenLeaveTimer.current)
-      if (otherModesCloseTimer.current) window.clearTimeout(otherModesCloseTimer.current)
     }
   }, [])
-
-  function closeOtherModes() {
-    if (!otherModesOpen || otherModesClosing) return
-    if (prefersReducedMotion()) {
-      setOtherModesOpen(false)
-      return
-    }
-    setOtherModesClosing(true)
-    otherModesCloseTimer.current = window.setTimeout(() => {
-      otherModesCloseTimer.current = null
-      setOtherModesOpen(false)
-      setOtherModesClosing(false)
-    }, PANEL_EXIT_MS)
-  }
-
-  function toggleOtherModes() {
-    if (otherModesOpen) closeOtherModes()
-    else {
-      setOtherModesClosing(false)
-      setOtherModesOpen(true)
-    }
-  }
 
   useEffect(() => {
     document.documentElement.classList.toggle('theme-dark', darkMode)
@@ -1538,7 +1541,6 @@ function App() {
     clearPausedRound()
     setFocusCategories(false)
     setOtherModesOpen(false)
-    setOtherModesClosing(false)
     setPlayOrigin('home')
     setConfig((current) => ({ ...current, rapidChallenge: false }))
     setScreen('home')
@@ -1692,7 +1694,7 @@ function App() {
   }
 
   return (
-    <div className={`app-shell ${screenLeaving ? 'screen-leaving' : ''} ${screen === 'quiz' || screen === 'body' || screen === 'match' || screen === 'handoff' || screen === 'odd' || screen === 'map' || screen === 'flash' || screen === 'status' || screen === 'tourney' || screen === 'memory' || screen === 'custom' ? 'is-playing' : ''} ${screen === 'results' || screen === 'versus' ? 'is-results' : ''} ${bwPortraits ? 'portraits-bw' : ''}`}>
+    <div className={`app-shell ${screenLeaving ? 'screen-leaving' : ''} ${screen === 'quiz' || screen === 'body' || screen === 'handoff' || screen === 'odd' || screen === 'map' || screen === 'flash' || screen === 'status' || screen === 'tourney' || screen === 'custom' ? 'is-playing' : ''} ${screen === 'results' || screen === 'versus' ? 'is-results' : ''} ${bwPortraits ? 'portraits-bw' : ''}`}>
       <div className="pattern" aria-hidden="true" />
       {screen === 'home' && <SiteHeader bestScore={bestScore} onOpenSettings={() => setSettingsOpen(true)} />}
       {screen === 'home' && (
@@ -1716,8 +1718,7 @@ function App() {
             })
           }}
           otherModesOpen={otherModesOpen}
-          otherModesClosing={otherModesClosing}
-          onToggleOtherModes={toggleOtherModes}
+          onOtherModesOpenChange={setOtherModesOpen}
           officialSort={officialSort}
           seenIds={seenIdsFor('all', seenStore)}
           mistakeCounts={mistakeCounts}
@@ -1751,11 +1752,6 @@ function App() {
           onOpenVersus={() => {
             setPlayOrigin('extraModes')
             setVersusSetupOpen(true)
-          }}
-          onStartMatch={() => {
-            void unlockAudio()
-            setPlayOrigin('extraModes')
-            setScreen('match')
           }}
           onOpenEncyclopedia={() => setEncyclopediaOpen(true)}
           onStartTrueFalse={() => {
@@ -1955,10 +1951,6 @@ function App() {
             setPlayOrigin('extraModes')
             setScreen('status')
           }}
-          onStartMemory={() => {
-            setPlayOrigin('extraModes')
-            setScreen('memory')
-          }}
           onStartTourney={() => {
             setPlayOrigin('extraModes')
             setScreen('tourney')
@@ -2028,9 +2020,40 @@ function App() {
           }}
         />
       )}
-      {screen === 'match' && <MatchScreen onExit={returnFromPlay} />}
       {screen === 'odd' && <OddScreen onExit={returnFromPlay} onCorrect={awardSpecialXp} />}
-      {screen === 'map' && <MapScreen onExit={returnFromPlay} onCorrect={awardSpecialXp} />}
+      {screen === 'map' && (
+        <MapScreen
+          onExit={returnFromPlay}
+          onCorrect={awardSpecialXp}
+          onComplete={(result) => {
+            const answers = result.answers.map((item) => ({
+              official: item.official,
+              selectedId: null,
+              correct: item.correct,
+              timedOut: false,
+              skipped: false,
+              usedHint: false,
+              responseMs: null,
+              blurBonus: 0,
+            }))
+            let streak = 0
+            let bestStreakNow = 0
+            for (const answer of result.answers) {
+              streak = answer.correct ? streak + 1 : 0
+              bestStreakNow = Math.max(bestStreakNow, streak)
+            }
+            showBadgeToasts(
+              evaluateBadges({
+                config: { ...config, playKind: 'standard', rapidChallenge: false },
+                answers,
+                bestStreak: bestStreakNow,
+                discovered: discoveryProgress('all', loadSeenStore()).seen,
+                mapPerfect: result.score === result.total && result.governorates >= 14 && result.total >= 14,
+              }),
+            )
+          }}
+        />
+      )}
       {screen === 'flash' && <FlashScreen onExit={returnFromPlay} onCorrect={awardSpecialXp} />}
       {screen === 'status' && <StatusScreen onExit={returnFromPlay} onCorrect={awardSpecialXp} />}
       {screen === 'body' && (
@@ -2080,7 +2103,6 @@ function App() {
           </section>
         </main>
       )}
-      {screen === 'memory' && <MemoryScreen onExit={returnFromPlay} />}
       {screen === 'tourney' && <TournamentScreen onExit={returnFromPlay} onCorrect={awardSpecialXp} />}
       {screen === 'custom' && (
         <CustomChallenge
@@ -2206,6 +2228,7 @@ function App() {
           dailyStreak={dailyStreak}
           customChallenger={customChallenger}
           xp={xp}
+          honorific={highestHonorific(unlockedBadges)}
           blitzBonus={blitzBonus}
           onOpenLeaderboard={() => setLeaderboardOpen(true)}
           onReplay={(next) => startRound(next, blurChallenge ? 'blur' : zoomChallenge ? 'zoom' : null)}
@@ -2228,7 +2251,11 @@ function App() {
       {rulesOpen && <RulesModal onClose={() => setRulesOpen(false)} />}
       {searchOpen && <SearchModal onClose={() => setSearchOpen(false)} />}
       {badgesOpen && (
-        <BadgesModal unlocked={unlockedBadges} onClose={() => setBadgesOpen(false)} />
+        <BadgesModal
+          unlocked={unlockedBadges}
+          discovered={personalDiscovery.seen}
+          onClose={() => setBadgesOpen(false)}
+        />
       )}
       {encyclopediaOpen && (
         <Encyclopedia
@@ -2303,7 +2330,7 @@ function App() {
       {badgeToast && (
         <div className="badge-toast" role="status">
           <strong>وسام جديد</strong>
-          <span>{badgeToast.title}</span>
+          <span>{badgeToast.honorific}</span>
         </div>
       )}
       {settingsOpen && (
@@ -2420,10 +2447,13 @@ function SiteHeader({ bestScore, onOpenSettings }: { bestScore: BestScore | null
             @liuxnc
           </span>
         </a>
-        <button type="button" className="settings-btn" onClick={onOpenSettings}>
-          <SettingsIcon />
-          الإعدادات
-        </button>
+        <span className="info-inline">
+          <button type="button" className="settings-btn" onClick={onOpenSettings}>
+            <SettingsIcon />
+            الإعدادات
+          </button>
+          <InfoTip text="تفتح إعدادات المظهر والخط والصوت والاهتزاز وترتيب الموسوعة ومسح الأخطاء وإعادة التقدّم." />
+        </span>
       </div>
       <div className="site-header">
         <BrandLockup bestScore={bestScore} />
@@ -2520,8 +2550,7 @@ function HomeScreen({
   calmTraining,
   onToggleCalm,
   otherModesOpen,
-  otherModesClosing,
-  onToggleOtherModes,
+  onOtherModesOpenChange,
   officialSort,
   seenIds,
   mistakeCounts,
@@ -2529,7 +2558,6 @@ function HomeScreen({
   onStartRapid,
   onOpenLeaderboard,
   onOpenVersus,
-  onStartMatch,
   onOpenEncyclopedia,
   onStartTrueFalse,
   onStartZoom,
@@ -2556,7 +2584,6 @@ function HomeScreen({
   onStartMap,
   onStartFlash,
   onStartStatus,
-  onStartMemory,
   onStartTourney,
   onStartLives,
   autoAdvance,
@@ -2597,7 +2624,6 @@ function HomeScreen({
   onStartRapid: () => void
   onOpenLeaderboard: () => void
   onOpenVersus: () => void
-  onStartMatch: () => void
   onOpenEncyclopedia: () => void
   onStartTrueFalse: () => void
   onStartZoom: () => void
@@ -2624,7 +2650,6 @@ function HomeScreen({
   onStartMap: () => void
   onStartFlash: () => void
   onStartStatus: () => void
-  onStartMemory: () => void
   onStartTourney: () => void
   onStartLives: () => void
   autoAdvance: boolean
@@ -2648,8 +2673,7 @@ function HomeScreen({
   onCategoriesFocused: () => void
   onStart: () => void
   otherModesOpen: boolean
-  otherModesClosing: boolean
-  onToggleOtherModes: () => void
+  onOtherModesOpenChange: (open: boolean) => void
   officialSort: OfficialSort
   seenIds: string[]
   mistakeCounts: Record<string, number>
@@ -2667,14 +2691,25 @@ function HomeScreen({
     config.category === 'all' ? config.excludedCategories : [],
     currentOnly,
   )
-  const [optionsOpen, setOptionsOpen] = useState(false)
-  const [setupOpen, setSetupOpen] = useState(customCount >= 2)
-  const [moreOpen, setMoreOpen] = useState(false)
+  const [optionsOpen, setOptionsOpen] = useState(homeUiMemory.optionsOpen)
+  const [setupOpen, setSetupOpen] = useState(homeUiMemory.setupOpen || customCount >= 2)
+  const [moreOpen, setMoreOpen] = useState(homeUiMemory.moreOpen)
   const lengthOptions = roundLengthOptions(poolSize, customCount >= 2 ? 'all' : config.category)
   const [multiPick, setMultiPick] = useState(customCount >= 2)
   const rank = rankForXp(xp)
   const lengthColumns = lengthOptions.length > 3 ? 3 : Math.max(lengthOptions.length, 1)
-  const [rosterCategory, setRosterCategory] = useState<CategoryId | 'all' | null>(null)
+  const [modesOpen, setModesOpen] = useState(otherModesOpen)
+  const [modesClosing, setModesClosing] = useState(false)
+  const [modesReady, setModesReady] = useState(otherModesOpen)
+  const modesCloseTimer = useRef<number | null>(null)
+  const [rosterCategory, setRosterCategory] = useState<CategoryId | 'all' | null>(homeUiMemory.rosterCategory)
+
+  useEffect(() => {
+    homeUiMemory.optionsOpen = optionsOpen
+    homeUiMemory.setupOpen = setupOpen
+    homeUiMemory.moreOpen = moreOpen
+    homeUiMemory.rosterCategory = rosterCategory
+  }, [optionsOpen, setupOpen, moreOpen, rosterCategory])
   const [rosterClosing, setRosterClosing] = useState(false)
   const rosterClosingRef = useRef(false)
   const rosterCloseTimer = useRef<number | null>(null)
@@ -2704,10 +2739,59 @@ function HomeScreen({
   }, [focusCategories, onCategoriesFocused])
 
   useEffect(() => {
-    if (!otherModesOpen) return
-    const panel = document.getElementById('other-modes-panel')
-    panel?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'nearest' })
+    setModesOpen(otherModesOpen)
+    if (otherModesOpen) {
+      setModesClosing(false)
+      setModesReady(true)
+    }
   }, [otherModesOpen])
+
+  useEffect(() => {
+    if (modesReady) return
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
+      cancelIdleCallback?: (id: number) => void
+    }
+    if (win.requestIdleCallback) {
+      const id = win.requestIdleCallback(() => setModesReady(true), { timeout: 400 })
+      return () => win.cancelIdleCallback?.(id)
+    }
+    const id = window.setTimeout(() => setModesReady(true), 120)
+    return () => window.clearTimeout(id)
+  }, [modesReady])
+
+  useEffect(() => {
+    return () => {
+      if (modesCloseTimer.current) window.clearTimeout(modesCloseTimer.current)
+    }
+  }, [])
+
+  function closeModesPanel() {
+    if (!modesOpen || modesClosing) return
+    if (prefersReducedMotion()) {
+      setModesOpen(false)
+      setModesClosing(false)
+      onOtherModesOpenChange(false)
+      return
+    }
+    setModesClosing(true)
+    modesCloseTimer.current = window.setTimeout(() => {
+      modesCloseTimer.current = null
+      setModesOpen(false)
+      setModesClosing(false)
+      onOtherModesOpenChange(false)
+    }, 200)
+  }
+
+  function toggleModesPanel() {
+    if (modesOpen) closeModesPanel()
+    else {
+      setModesReady(true)
+      setModesClosing(false)
+      setModesOpen(true)
+      onOtherModesOpenChange(true)
+    }
+  }
 
   function clearRosterCloseTimer() {
     if (rosterCloseTimer.current) {
@@ -2762,6 +2846,7 @@ function HomeScreen({
 
   return (
     <main className="home screen-enter">
+      <div className="info-host">
       <button type="button" className="rank-strip" aria-label="سُلّم الرتب العسكرية" onClick={onOpenRanks}>
         <RankInsignia rankId={rank.id} size={138} title={rank.title} />
         <div className="rank-strip-main">
@@ -2770,12 +2855,14 @@ function HomeScreen({
             <span>{rank.tier}</span>
           </div>
           <span className="rank-strip-xp">{rankProgressLabel(rank)}</span>
-          <span className="rank-strip-note">٢٥ إجابة صحيحة لكل رتبة</span>
+          <span className="rank-strip-note">25 إجابة صحيحة لكل رتبة</span>
           <div className="rank-strip-track" aria-hidden="true">
             <span style={{ width: `${Math.round(rank.progress * 100)}%` }} />
           </div>
         </div>
       </button>
+      <InfoTip text="الرتبة تعتمد على مجموع الإجابات الصحيحة. كل رتبة تحتاج 25 إجابة صحيحة، من رقيب عند 0 حتى فريق عند 325." />
+      </div>
       {incomingCustom && (
         <button type="button" className="custom-incoming" onClick={onPlayIncomingCustom}>
           تحدّي {incomingCustom.name} · {incomingCustom.ids.length} شخصيات
@@ -2787,7 +2874,7 @@ function HomeScreen({
           <strong>
             اكتشفت {personalDiscovery.seen} من {personalDiscovery.total} شخصية
           </strong>
-          <span>{discoveryPercent}%</span>
+          <span className="info-inline">{discoveryPercent}%<InfoTip text="يحسب الشخصيات الفريدة التي ظهرت لك وما زالت في القائمة الحالية، من أصل 138 شخصية موثّقة." /></span>
         </div>
         <div className="discovery-progress-track" aria-hidden="true">
           <span style={{ width: `${discoveryPercent}%` }} />
@@ -2795,7 +2882,7 @@ function HomeScreen({
       </section>
 
       <section className="panel panel-modes">
-        <h2>أنماط اللعب</h2>
+        <h2 className="info-inline">أنماط اللعب<InfoTip text="خمّن من الصورة: تختار الاسم من أربع صور. من صاحب المنصب؟ تختار صاحب المنصب المعروض. أنماط أخرى تفتح الأوضاع الخاصة." /></h2>
         <div className="mode-grid core-modes">
           <ModeCard
             active={config.mode === 'name'}
@@ -2803,7 +2890,7 @@ function HomeScreen({
             text="اختر الاسم من الصورة."
             icon={<PortraitModeIcon />}
             onClick={() => {
-              if (otherModesOpen) onToggleOtherModes()
+              if (modesOpen) closeModesPanel()
               onChange({ ...config, mode: 'name' })
             }}
           />
@@ -2813,15 +2900,15 @@ function HomeScreen({
             text="حدّد صاحب المنصب."
             icon={<RoleModeIcon />}
             onClick={() => {
-              if (otherModesOpen) onToggleOtherModes()
+              if (modesOpen) closeModesPanel()
               onChange({ ...config, mode: 'role' })
             }}
           />
           <button
             type="button"
-            className={`other-modes-toggle ${otherModesOpen || config.mode === 'type' ? 'is-open' : ''}`}
-            aria-expanded={otherModesOpen}
-            onClick={onToggleOtherModes}
+            className={`other-modes-toggle ${modesOpen || config.mode === 'type' ? 'is-open' : ''}`}
+            aria-expanded={modesOpen}
+            onClick={toggleModesPanel}
           >
             <strong>أنماط أخرى</strong>
             <span>الأوضاع الخاصة</span>
@@ -2830,6 +2917,7 @@ function HomeScreen({
       </section>
 
       <section className={`play-options ${optionsOpen ? 'is-open' : ''}`}>
+        <div className="play-options-toggle-row">
         <button
           type="button"
           className="play-options-toggle"
@@ -2839,6 +2927,8 @@ function HomeScreen({
           <span>خيارات اللعب</span>
           <span className="play-options-arrow" aria-hidden="true">{optionsOpen ? '▴' : '▾'}</span>
         </button>
+        <InfoTip text="خيارات الجولة: التدريب الهادئ يلغي العدّاد ولا يحتسب الأخطاء. الانتقال التلقائي ينقلك بعد الإجابة. الحاليون فقط يعرض من يشغل المنصب حالياً. إظهار الفئة واللمحة السريعة وحقول البطاقة والأبيض والأسود تغيّر شكل السؤال فقط." />
+        </div>
         {!optionsOpen && (
           <div className="play-options-summary">
             {showCategoryOnPortrait && <span>فئة المسؤول</span>}
@@ -2905,7 +2995,7 @@ function HomeScreen({
                 onToggle={onToggleQuickInfo}
               />
               {currentOnlyNote && (
-                <p className="play-options-note">هذه الفئة فيها أقل من ٤ مسؤولين حاليين، لذلك تظهر المناصب السابقة أيضاً.</p>
+                <p className="play-options-note">هذه الفئة فيها أقل من 4 مسؤولين حاليين، لذلك تظهر المناصب السابقة أيضاً.</p>
               )}
             </section>
             <hr className="play-options-divider" />
@@ -2957,11 +3047,15 @@ function HomeScreen({
         )}
       </section>
 
-      {(otherModesOpen || otherModesClosing) && (
-      <section className={`special-modes ${otherModesClosing ? 'is-closing' : ''}`} id="other-modes-panel">
+      {(modesReady || modesOpen || modesClosing || otherModesOpen) && (
+      <section
+        className={`special-modes ${modesOpen && !modesClosing ? 'is-open' : ''} ${modesClosing ? 'is-closing' : ''} ${!modesOpen && !modesClosing ? 'is-parked' : ''}`}
+        id="other-modes-panel"
+        hidden={!modesOpen && !modesClosing}
+      >
         <div className="special-modes-head">
           <h2>أنماط أخرى</h2>
-          <button type="button" className="text-btn" onClick={onToggleOtherModes}>
+          <button type="button" className="text-btn" onClick={toggleModesPanel}>
             العودة للرئيسية
           </button>
         </div>
@@ -2974,7 +3068,7 @@ function HomeScreen({
               <span>
                 {dailyResult
                   ? `مكتمل اليوم ✓ · ${dailyResult.score}/${dailyResult.total}`
-                  : `٥ شخصيات ثابتة كل يوم · ${formatDailyDate(todayKey())}`}
+                  : `5 شخصيات ثابتة كل يوم · ${formatDailyDate(todayKey())}`}
                 {dailyStreak > 0 ? ` · ${dailyStreak} يوم` : ''}
               </span>
               <div className="special-card-actions">
@@ -2995,7 +3089,7 @@ function HomeScreen({
             <article className="special-card">
               <span className="special-card-icon" aria-hidden="true">⚡</span>
               <strong>التحدّي السريع</strong>
-              <span>٣ ثوانٍ لكل سؤال، بلا تلميحات.</span>
+              <span>3 ثوانٍ لكل سؤال، بلا تلميحات.</span>
               <div className="special-card-actions">
                 <button type="button" onClick={onStartRapid}>ابدأ</button>
               </div>
@@ -3003,7 +3097,7 @@ function HomeScreen({
             <article className="special-card">
               <span className="special-card-icon" aria-hidden="true">◷</span>
               <strong>سباق الزمن</strong>
-              <span>٦٠ ثانية، وكل إجابة صحيحة تضيف ثانية.</span>
+              <span>60 ثانية، وكل إجابة صحيحة تضيف ثانية.</span>
               <div className="special-card-actions">
                 <button type="button" onClick={onStartBlitz}>ابدأ</button>
                 <button type="button" className="special-quiet" onClick={onOpenLeaderboard}>
@@ -3022,7 +3116,7 @@ function HomeScreen({
             </article>
             <article className="special-card">
               <span className="special-card-icon" aria-hidden="true">Ⅲ</span>
-              <strong>٣ أرواح</strong>
+              <strong>3 أرواح</strong>
               <span>كل خطأ يخصم روحاً حتى تنفد الثلاث.</span>
               <em>سلسلة: {livesBest}</em>
               <div className="special-card-actions">
@@ -3072,7 +3166,7 @@ function HomeScreen({
             <article className="special-card">
               <span className="special-card-icon" aria-hidden="true">✎</span>
               <strong>كتابة الاسم</strong>
-              <span>اكتب الاسم خلال ١٢ ثانية للخبراء.</span>
+              <span>اكتب الاسم خلال 12 ثانية للخبراء.</span>
               <div className="special-card-actions">
                 <button type="button" onClick={onStartType}>ابدأ</button>
               </div>
@@ -3103,10 +3197,10 @@ function HomeScreen({
                   onClick={() => {
                     setMultiPick(true)
                     setSetupOpen(true)
-                    onToggleOtherModes()
+                    closeModesPanel()
                     window.setTimeout(() => {
                       document.getElementById('category-panel')?.scrollIntoView({
-                        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+                        behavior: 'auto',
                         block: 'start',
                       })
                     }, 40)
@@ -3151,27 +3245,11 @@ function HomeScreen({
           </section>
           <hr className="play-options-divider" />
           <section className="special-modes-group">
-            <h3>الذاكرة والمطابقة والخريطة</h3>
-            <article className="special-card">
-              <span className="special-card-icon" aria-hidden="true">▦</span>
-              <strong>المطابقة السريعة</strong>
-              <span>اربط ٤ وجوه بـ ٤ أسماء.</span>
-              <div className="special-card-actions">
-                <button type="button" onClick={onStartMatch}>ابدأ</button>
-              </div>
-            </article>
-            <article className="special-card">
-              <span className="special-card-icon" aria-hidden="true">▤</span>
-              <strong>بطاقات الذاكرة</strong>
-              <span>طابق الوجه مع الاسم والمنصب.</span>
-              <div className="special-card-actions">
-                <button type="button" onClick={onStartMemory}>ابدأ</button>
-              </div>
-            </article>
+            <h3>الخريطة</h3>
             <article className="special-card">
               <span className="special-card-icon" aria-hidden="true">⌖</span>
-              <strong>خريطة المحافظين</strong>
-              <span>اختر محافظ المحافظة الظاهرة.</span>
+              <strong>خمّن المحافظة</strong>
+              <span>اختر محافظة المحافظ الظاهر.</span>
               <div className="special-card-actions">
                 <button type="button" onClick={onStartMap}>ابدأ</button>
               </div>
@@ -3198,7 +3276,7 @@ function HomeScreen({
             </article>
             <article className="special-card">
               <span className="special-card-icon" aria-hidden="true">⚔</span>
-              <strong>مواجهة ١ ضد ١</strong>
+              <strong>مواجهة 1 ضد 1</strong>
               <span>لاعبان يتناوبان على الجوال نفسه.</span>
               <div className="special-card-actions">
                 <button type="button" onClick={onOpenVersus}>ابدأ</button>
@@ -3207,7 +3285,7 @@ function HomeScreen({
             <article className="special-card">
               <span className="special-card-icon" aria-hidden="true">♛</span>
               <strong>بطولة الشلّة</strong>
-              <span>٤ أو ٨ لاعبين حتى يظهر البطل.</span>
+              <span>من لاعبين إلى 8 حتى يظهر البطل.</span>
               <div className="special-card-actions">
                 <button type="button" onClick={onStartTourney}>ابدأ</button>
               </div>
@@ -3218,6 +3296,7 @@ function HomeScreen({
       )}
 
       <section className={`home-setup ${setupOpen ? 'is-open' : ''}`} id="category-panel">
+        <div className="play-options-toggle-row">
         <button
           type="button"
           className="home-setup-toggle"
@@ -3238,6 +3317,8 @@ function HomeScreen({
           </span>
           <span className="play-options-arrow" aria-hidden="true">{setupOpen ? '▴' : '▾'}</span>
         </button>
+        <InfoTip text="تختار فئة واحدة أو جولة مخصّصة من فئتين فأكثر، وعدد الأسئلة من الخيارات المتاحة لتلك الفئة. الجولة العادية 7 ثوانٍ لكل سؤال." />
+        </div>
         {setupOpen && (
         <div className="home-setup-body">
         <h2 tabIndex={-1}>الفئة</h2>
@@ -3396,6 +3477,7 @@ function HomeScreen({
       </section>
 
       <section className={`home-more ${moreOpen ? 'is-open' : ''}`}>
+        <div className="play-options-toggle-row">
         <button
           type="button"
           className="home-more-toggle"
@@ -3405,6 +3487,8 @@ function HomeScreen({
           <span>المزيد</span>
           <span className="play-options-arrow" aria-hidden="true">{moreOpen ? '▴' : '▾'}</span>
         </button>
+          <InfoTip text="من هنا تفتح القوانين والبحث السريع والأوسمة والإحصائيات والموسوعة. كل وسام يمنح لقباً دبلوماسياً، من متدرّب دبلوماسي حتى عميد السلك الدبلوماسي، حسب الشروط المحفوظة." />
+        </div>
         {moreOpen && (
           <div className="home-more-grid">
             <button type="button" className="rules-btn" onClick={onOpenRules}>
@@ -3425,17 +3509,17 @@ function HomeScreen({
             </button>
             <p className="timer-note">
               {config.mode === 'type'
-                ? 'كتابة الاسم · ١٢ ثانية لكل صورة'
+                ? 'كتابة الاسم · 12 ثانية لكل صورة'
                 : config.rapidChallenge
-                  ? 'تحدّي سريع · ٣ ثوانٍ لكل سؤال'
+                  ? 'تحدّي سريع · 3 ثوانٍ لكل سؤال'
                   : 'عداد الوقت إجباري · 7 ثوانٍ لكل سؤال'}
             </p>
           </div>
         )}
       </section>
 
-      <div className="start-dock">
-        <p className="start-dock-summary">
+      {!modesOpen && !modesClosing && <div className="start-dock">
+        <p className="start-dock-summary info-inline">
           {modeLabel(config.mode)}
           {' · '}
           {multiPick && customCount >= 2
@@ -3443,6 +3527,7 @@ function HomeScreen({
             : CATEGORY_PILL_LABELS[config.category]}
           {' · '}
           {questionCountPhrase(roundSize)}
+          <InfoTip text="يبدأ جولة بالوضع والفئة وعدد الأسئلة الظاهر هنا. إذا اخترت جولة مخصّصة يلزم اختيار فئتين على الأقل." />
         </p>
         <button
           type="button"
@@ -3452,7 +3537,7 @@ function HomeScreen({
         >
           {multiPick && customCount < 2 ? 'اختر فئتين على الأقل' : 'ابدأ التحدي'}
         </button>
-      </div>
+      </div>}
 
     </main>
   )
@@ -3461,7 +3546,7 @@ function HomeScreen({
 function CheckMark() {
   return (
     <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-      <path d="M4.2 10.4 8.1 14.2 15.8 5.8" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M4.2 10.4 8.1 14.2 15.8 5.8" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
 }
@@ -3469,7 +3554,7 @@ function CheckMark() {
 function CrossMark() {
   return (
     <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-      <path d="M5.2 5.2 14.8 14.8M14.8 5.2 5.2 14.8" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M5.2 5.2 14.8 14.8M14.8 5.2 5.2 14.8" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
     </svg>
   )
 }
@@ -3967,7 +4052,7 @@ function QuizScreen({
             <span className="rapid-pill">تحدّي {customChallenger || 'خاص'}</span>
           )}
           {blitz && <span className="rapid-pill">سباق الزمن</span>}
-          {config.playKind === 'versus' && <span className="rapid-pill">١ ضد ١</span>}
+          {config.playKind === 'versus' && <span className="rapid-pill">1 ضد 1</span>}
           {trueFalse && <span className="rapid-pill">صح أم خطأ</span>}
           {calmTraining && <span className="rapid-pill">تدريب هادئ</span>}
           {blitz && streak >= 3 && <span className="rapid-pill">مكافأة السلسلة</span>}
@@ -4086,7 +4171,7 @@ function QuizScreen({
                   onClick={onFifty}
                   disabled={fiftyUsed || !portraitReady}
                 >
-                  {fiftyUsed ? 'مستخدم' : '٥٠/٥٠'}
+                  {fiftyUsed ? 'مستخدم' : 'حذف إجابتين'}
                 </button>
               )}
               <button type="button" className="skip-btn" onClick={onSkip}>
@@ -4246,6 +4331,7 @@ function ResultsScreen({
   dailyStreak,
   customChallenger,
   xp,
+  honorific,
   blitzBonus,
   onOpenLeaderboard,
   onReplay,
@@ -4253,7 +4339,6 @@ function ResultsScreen({
   onBack,
   backToModes,
   onChooseCategory,
-  onShare,
   onCopy,
   onShareX,
   onChallenge,
@@ -4268,6 +4353,7 @@ function ResultsScreen({
   dailyStreak: number
   customChallenger: string | null
   xp: number
+  honorific: string | null
   blitzBonus: number
   onOpenLeaderboard: () => void
   onReplay: (config: GameConfig) => void
@@ -4275,13 +4361,14 @@ function ResultsScreen({
   onBack: () => void
   backToModes: boolean
   onChooseCategory: () => void
-  onShare: (detailed?: boolean) => void
+  onShare?: (detailed?: boolean) => void
   onCopy: (detailed?: boolean) => void
   onShareX: (detailed?: boolean) => void
   onChallenge: () => void
 }) {
   const [replayOpen, setReplayOpen] = useState(false)
   const [reviewOpen, setReviewOpen] = useState(true)
+  const [shareOpen, setShareOpen] = useState(false)
   const [shareDetailed, setShareDetailed] = useState(false)
   const total = answers.length
   const score = answers.filter((item) => item.correct).length
@@ -4307,7 +4394,7 @@ function ResultsScreen({
         config.rapidChallenge ? 'تحدّي سريع ⚡' : '',
         config.playKind === 'daily' ? 'تحدّي اليوم' : '',
         config.playKind === 'survival' ? 'حياة واحدة' : '',
-        config.playKind === 'lives' ? '٣ أرواح' : '',
+        config.playKind === 'lives' ? '3 أرواح' : '',
         config.playKind === 'custom' ? 'تحدٍّ خاص' : '',
         config.playKind === 'mistakes' ? 'تحدّي الأخطاء' : '',
         config.playKind === 'favorites' ? 'مراجعة المفضلة' : '',
@@ -4318,21 +4405,75 @@ function ResultsScreen({
         .join(' · '),
     [config],
   )
+  const wrongCount = answers.filter((item) => !item.correct).length
+  const reviewItems = useMemo(
+    () => [...answers.filter((item) => !item.correct), ...answers.filter((item) => item.correct)],
+    [answers],
+  )
+
+  function makeResultCard() {
+    setCardError('')
+    void renderResultCard({
+      config,
+      answers,
+      bestStreak,
+      score: blitz ? blitzScore : score,
+      total,
+      accuracy,
+      detailed: shareDetailed,
+      playerRank: { id: playerRank.id, title: playerRank.title, tier: playerRank.tier },
+    })
+      .then((blob) => {
+        if (cardUrl) URL.revokeObjectURL(cardUrl)
+        setCardBlob(blob)
+        setCardUrl(URL.createObjectURL(blob))
+        setShareOpen(false)
+      })
+      .catch(() => setCardError('تعذّر إنشاء بطاقة النتيجة'))
+  }
 
   return (
     <main className={`results screen-enter ${reviewOpen ? 'is-review-open' : ''}`}>
-      <header className="hero-card compact">
-        <img className="question-eagle" src="/syrian-golden-eagle.svg" alt="" width={56} height={42} />
-        <p className="eyebrow">{blitz ? 'نتيجة سباق الزمن' : config.playKind === 'lives' ? 'نتيجة ٣ أرواح' : survival ? 'نتيجة حياة واحدة' : 'نتيجة الجولة'}</p>
-        <h1>
-          {blitz ? `${blitzScore}` : survival ? `سلسلة ${bestStreak}` : `${score} من ${total}`}
-        </h1>
+      <header className="results-topbar">
+        <span className="info-inline">
+          <button type="button" className="results-home-icon" onClick={onHome} aria-label="الرجوع للصفحة الرئيسية">
+            <HomeIcon />
+          </button>
+          <InfoTip text="يعيدك إلى الصفحة الرئيسية وينهي عرض نتيجة هذه الجولة." />
+        </span>
+        <h1>نتيجة الجولة</h1>
+        <span className="results-topbar-spacer" aria-hidden="true" />
+      </header>
+
+      <section className="hero-card compact results-score-card">
+        <p className="eyebrow">{blitz ? 'نتيجة سباق الزمن' : config.playKind === 'lives' ? 'نتيجة 3 أرواح' : survival ? 'نتيجة حياة واحدة' : 'نتيجة الجولة'}</p>
+        <p className="results-score">
+          {blitz ? (
+            blitzScore
+          ) : survival ? (
+            <>سلسلة {bestStreak}</>
+          ) : (
+            <>
+              {score}
+              <span className="results-score-of">من</span>
+              {total}
+            </>
+          )}
+        </p>
         <p className="subtitle">
           {survival
             ? config.playKind === 'lives'
               ? `أعلى سلسلة: ${livesBest} · صحيح ${score}`
               : `أعلى سلسلة: ${survivalBest} · صحيح ${score}`
-            : `الدقة ${accuracy}٪ · أفضل سلسلة 🔥 ${bestStreak}`}
+            : (
+              <span className="info-inline">
+                الدقة {accuracy}٪
+                <InfoTip text="الدقة هي نسبة الإجابات الصحيحة إلى عدد أسئلة الجولة، مقرّبة لأقرب عدد صحيح." />
+                {' · '}
+                أفضل سلسلة {bestStreak} 🔥
+                <InfoTip text="أفضل سلسلة هي أطول تتابع لإجابات صحيحة داخل هذه الجولة." />
+              </span>
+            )}
         </p>
         {friendTarget && (
           <p className="hint-line">
@@ -4346,83 +4487,45 @@ function ResultsScreen({
           <p className="hint-line">🔥 {dailyStreak} يوم متتالٍ</p>
         )}
         {skipped > 0 && <p className="hint-line">تم تخطي {skipped} {skipped === 1 ? 'سؤال' : 'أسئلة'}</p>}
-        <div className="rank-badge military-rank-badge">
-          <RankInsignia rankId={playerRank.id} size={42} title={playerRank.title} />
-          <div>
-            <strong>{playerRank.title}</strong>
-            <span>{playerRank.tier}</span>
-          </div>
+        <div className="results-rank-pill">
+          <RankInsignia rankId={playerRank.id} size={28} title={playerRank.title} />
+          <strong>{playerRank.title}</strong>
+          <span aria-hidden="true">·</span>
+          <em>{playerRank.tier}</em>
+          <InfoTip text="رتبتك الحالية من مجموع الإجابات الصحيحة المحفوظ. كل رتبة بعد رقيب تبدأ كل 25 إجابة صحيحة، حتى فريق عند 325." />
         </div>
-        <div className="speed-strip" aria-label="سرعة الإجابة">
+        {honorific && <p className="results-honorific">{honorific}</p>}
+        <div className="speed-strip results-speed-row" aria-label="سرعة الإجابة">
           <span>
-            <em>أسرع إجابة</em>
+            <em className="info-inline">أسرع إجابة<InfoTip text="أسرع زمن إجابة بين الأسئلة التي أُجيب عنها، دون احتساب التخطي أو انتهاء الوقت." /></em>
             <strong>{formatSpeed(speeds.fastest)}</strong>
           </span>
           <span>
-            <em>متوسط السرعة</em>
+            <em className="info-inline">متوسط السرعة<InfoTip text="متوسط أزمنة الإجابات المحتسبة في هذه الجولة، دون التخطي أو انتهاء الوقت." /></em>
             <strong>{formatSpeed(speeds.average)}</strong>
           </span>
           <span>
-            <em>أبطأ إجابة</em>
+            <em className="info-inline">أبطأ إجابة<InfoTip text="أبطأ زمن إجابة بين الأسئلة التي أُجيب عنها، دون احتساب التخطي أو انتهاء الوقت." /></em>
             <strong>{formatSpeed(speeds.slowest)}</strong>
           </span>
         </div>
-        <p className="hint-line">{summary}</p>
-        <p className="hint-line">تم اكتشاف {discovery.seen} من {discovery.total} شخصية</p>
-      </header>
+        <p className="hint-line results-meta">{summary}</p>
+        <p className="hint-line results-meta">تم اكتشاف {discovery.seen} من {discovery.total} شخصية</p>
+      </section>
 
       <div className="results-actions">
-        <label className="share-detail-toggle">
-          <input
-            type="checkbox"
-            checked={shareDetailed}
-            onChange={(event) => setShareDetailed(event.target.checked)}
-          />
-          <span>تضمين تفاصيل الإجابات والوقت لكل سؤال</span>
-        </label>
         <div className="results-actions-main">
-          <button type="button" className="results-share-btn" onClick={() => onShare(shareDetailed)}>
-            <ShareIcon />
-            مشاركة نتيجتك
-          </button>
           <button type="button" className="results-replay-btn" onClick={() => setReplayOpen(true)}>
             جولة جديدة
           </button>
-        </div>
-        <div className="results-share-row">
-          <button type="button" className="results-home-btn" onClick={() => onCopy(shareDetailed)}>
-            نسخ النص
+          <span className="info-inline results-share-wrap">
+          <button type="button" className="results-share-btn" onClick={() => setShareOpen(true)}>
+            <ShareIcon />
+            مشاركة
           </button>
-          <button type="button" className="results-home-btn" onClick={() => onShareX(shareDetailed)}>
-            مشاركة على X
-          </button>
+          <InfoTip text="تفتح ورقة المشاركة: المشاركة على X، أو نسخ النص، أو حفظ النتيجة كصورة. يمكن تضمين تفاصيل كل إجابة ووقتها." />
+          </span>
         </div>
-        <button
-          type="button"
-          className="results-challenge-btn"
-          onClick={() => {
-            setCardError('')
-            void renderResultCard({
-              config,
-              answers,
-              bestStreak,
-              score: blitz ? blitzScore : score,
-              total,
-              accuracy,
-              detailed: shareDetailed,
-              playerRank: { id: playerRank.id, title: playerRank.title, tier: playerRank.tier },
-            })
-              .then((blob) => {
-                if (cardUrl) URL.revokeObjectURL(cardUrl)
-                setCardBlob(blob)
-                setCardUrl(URL.createObjectURL(blob))
-              })
-              .catch(() => setCardError('تعذّر إنشاء بطاقة النتيجة'))
-          }}
-        >
-          بطاقة النتيجة كصورة
-        </button>
-        {cardError && <p className="hint-line">{cardError}</p>}
         {blitz ? (
           <div className="blitz-save">
             <label className="visually-hidden" htmlFor="blitz_player_name">اسم اللاعب</label>
@@ -4458,43 +4561,108 @@ function ResultsScreen({
             </button>
           </div>
         ) : (
-        <button type="button" className="results-challenge-btn" onClick={onChallenge}>
-          تحدّي صديق بنفس الجولة
-        </button>
+          <span className="info-inline results-friend-wrap">
+          <button type="button" className="results-challenge-btn results-friend-btn" onClick={onChallenge}>
+            <FriendIcon />
+            تحدّي صديق بنفس الجولة
+          </button>
+          <InfoTip text="ينشئ رابط تحدٍ بنفس أسئلة هذه الجولة ليحاول صديقك الوصول إلى نتيجتك." />
+          </span>
         )}
         {backToModes && (
           <button type="button" className="results-home-btn" onClick={onBack}>
             العودة إلى أنماط أخرى
           </button>
         )}
-        <button type="button" className="results-home-btn" onClick={onHome}>
-          الرجوع للصفحة الرئيسية
-        </button>
+        {cardError && <p className="hint-line">{cardError}</p>}
       </div>
 
       <section className={`panel review-panel ${reviewOpen ? 'is-open' : ''}`}>
-        <div className="review-head">
-          <h2>مراجعة الإجابات</h2>
-          <button type="button" className="text-btn" onClick={() => setReviewOpen((prev) => !prev)}>
-            {reviewOpen ? 'إخفاء' : 'عرض الكل'}
+        <div className="review-head review-toggle">
+          <button
+            type="button"
+            className="review-title"
+            aria-expanded={reviewOpen}
+            onClick={() => setReviewOpen((prev) => !prev)}
+          >
+            مراجعة الإجابات
+            <ChevronIcon open={reviewOpen} />
           </button>
+          <span className="review-counts">
+            <span className="ok info-inline">{score} ✓<InfoTip text="عدد الإجابات الصحيحة في هذه الجولة." /></span>
+            <span className="bad info-inline">{wrongCount} ✕<InfoTip text="عدد الإجابات غير الصحيحة، ويشمل الخطأ والتخطي وانتهاء الوقت." /></span>
+          </span>
         </div>
         {reviewOpen && (
           <ul className="review-list">
-            {answers.map((item) => (
-              <li key={`${item.official.id}-${answers.indexOf(item)}`} className={item.correct ? 'ok' : 'bad'}>
-                <img src={photoUrl(item.official)} alt="" />
+            {reviewItems.map((item, index) => (
+              <li key={`${item.official.id}-${index}`} className={item.correct ? 'ok' : 'bad'}>
+                <span className="info-inline">
+                  <span className={`review-mark ${item.correct ? 'ok' : 'bad'}`} aria-hidden="true">
+                    {item.correct ? <CheckMark /> : <CrossMark />}
+                  </span>
+                  <InfoTip text={item.correct ? 'إجابة صحيحة: اخترت الاسم أو المنصب المطابق للصورة.' : item.skipped ? 'تم تخطي هذا السؤال، ويُحسب ضمن غير الصحيح.' : item.timedOut ? 'انتهى وقت هذا السؤال قبل الإجابة، ويُحسب ضمن غير الصحيح.' : 'إجابة غير صحيحة: الاختيار لا يطابق الشخصية المعروضة.'} />
+                </span>
                 <div>
                   <strong>{item.official.name}</strong>
                   <span>{item.official.title}</span>
-                  <span className="review-speed">{reviewSpeedLabel(item)}</span>
                 </div>
-                <em>{item.correct ? '✓' : item.skipped ? 'تخطّي' : item.timedOut ? '⏱' : '✗'}</em>
+                <em className="review-time">{reviewSpeedLabel(item)}</em>
+                <img src={photoUrl(item.official)} alt="" />
               </li>
             ))}
           </ul>
         )}
       </section>
+
+      {shareOpen && (
+        <div className="share-sheet-backdrop" onClick={() => setShareOpen(false)}>
+          <div
+            className="share-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="share-sheet-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="share-sheet-handle" aria-hidden="true" />
+            <h2 id="share-sheet-title">مشاركة النتيجة</h2>
+            <div className="share-sheet-list">
+              <button type="button" className="share-sheet-item" onClick={() => onShareX(shareDetailed)}>
+                <span className="share-sheet-ic"><XLogo /></span>
+                <span>مشاركة على X</span>
+                <span className="share-sheet-chev" aria-hidden="true">‹</span>
+              </button>
+              <button type="button" className="share-sheet-item" onClick={() => onCopy(shareDetailed)}>
+                <span className="share-sheet-ic"><CopyIcon /></span>
+                <span>نسخ النص</span>
+                <span className="share-sheet-chev" aria-hidden="true">‹</span>
+              </button>
+              <button type="button" className="share-sheet-item" onClick={makeResultCard}>
+                <span className="share-sheet-ic"><ImageIcon /></span>
+                <span>النتيجة كصورة</span>
+                <span className="share-sheet-chev" aria-hidden="true">‹</span>
+              </button>
+            </div>
+            <div className="share-sheet-list">
+              <button
+                type="button"
+                className="share-sheet-item"
+                aria-pressed={shareDetailed}
+                onClick={() => setShareDetailed((prev) => !prev)}
+              >
+                <span className="share-sheet-ic"><TimerIcon /></span>
+                <span>تضمين تفاصيل الإجابات والوقت</span>
+                <span className={`share-sheet-toggle ${shareDetailed ? 'on' : ''}`} aria-hidden="true">
+                  <i />
+                </span>
+              </button>
+            </div>
+            <button type="button" className="share-sheet-cancel" onClick={() => setShareOpen(false)}>
+              إلغاء
+            </button>
+          </div>
+        </div>
+      )}
 
       {cardUrl && !shotView && (
         <div className="rules-backdrop" onClick={() => setCardUrl(null)}>
@@ -4550,6 +4718,54 @@ function ShareIcon() {
       <circle cx="6" cy="12" r="2.4" stroke="currentColor" strokeWidth="1.7" />
       <circle cx="18" cy="19" r="2.4" stroke="currentColor" strokeWidth="1.7" />
       <path d="M8.2 10.8 15.7 6.4M8.2 13.2 15.7 17.6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function HomeIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M3 11.5 12 4l9 7.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M5.5 10v10h13V10" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M10 20v-5.5h4V20" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+function FriendIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="9" cy="8" r="3.5" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M16 4.8a3.5 3.5 0 0 1 0 6.4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M18 14.8c2 .8 3.2 2.6 3.5 5.2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function ChevronIcon({ open }: { open: boolean }) {
+  return (
+    <svg className={`review-chevron ${open ? 'is-open' : ''}`} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+function CopyIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="8" y="8" width="12" height="13" rx="2.5" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M16 8V5.5A2.5 2.5 0 0 0 13.5 3h-8A2.5 2.5 0 0 0 3 5.5v8A2.5 2.5 0 0 0 5.5 16H8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function ImageIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="16" rx="3" stroke="currentColor" strokeWidth="1.8" />
+      <circle cx="9" cy="10" r="2" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M21 16l-5-5-9 9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
 }
@@ -4909,7 +5125,15 @@ function SearchModal({ onClose }: { onClose: () => void }) {
   )
 }
 
-function BadgesModal({ unlocked, onClose }: { unlocked: string[]; onClose: () => void }) {
+function BadgesModal({
+  unlocked,
+  discovered,
+  onClose,
+}: {
+  unlocked: string[]
+  discovered: number
+  onClose: () => void
+}) {
   const unlockedSet = new Set(unlocked)
   const { closing, requestClose } = useExitClose(onClose)
   return createPortal(
@@ -4938,8 +5162,10 @@ function BadgesModal({ unlocked, onClose }: { unlocked: string[]; onClose: () =>
             const open = unlockedSet.has(badge.id)
             return (
               <li key={badge.id} className={open ? 'is-open' : 'is-locked'}>
-                <strong>{badge.title}</strong>
-                <span>{open ? 'مفتوح' : badge.condition}</span>
+                <strong>{badge.honorific}</strong>
+                <span>{badge.title}</span>
+                <span>{badge.condition}</span>
+                <span>{open ? 'مفتوح' : badgeProgress(badge.id, discovered) ?? 'مقفل'}</span>
               </li>
             )
           })}
@@ -5087,7 +5313,7 @@ function SettingsModal({
           <hr className="settings-divider" />
           <section className="settings-section">
             <h3>الاهتزاز والتنبيه الحسي</h3>
-            <p className="settings-help">اهتزاز خفيف عند الإجابة، ويتصاعد عند بقاء ٣ ثوانٍ على انتهاء الوقت.</p>
+            <p className="settings-help">اهتزاز خفيف عند الإجابة، ويتصاعد عند بقاء 3 ثوانٍ على انتهاء الوقت.</p>
             <div className="settings-row">
               <span id="settings-haptics-label">الاهتزاز</span>
               <div className="segmented" role="group" aria-labelledby="settings-haptics-label">
@@ -5605,7 +5831,7 @@ function VersusSetupModal({
         <div className="rules-head">
           <img className="rules-eagle" src="/Syrian_logo_icon_gold.svg" alt="" width={36} height={28} />
           <div className="rules-heading">
-            <h2 id="versus-title">١ ضد ١</h2>
+            <h2 id="versus-title">1 ضد 1</h2>
             <p className="rules-subtitle" dir="ltr">PASS AND PLAY</p>
           </div>
           <button type="button" className="rules-close" onClick={onClose} aria-label="إغلاق">✕</button>
@@ -5618,7 +5844,7 @@ function VersusSetupModal({
           }}
         >
           <label>
-            اللاعب ١
+            اللاعب 1
             <input
               name="versus_player_one"
               value={first}
@@ -5631,7 +5857,7 @@ function VersusSetupModal({
             />
           </label>
           <label>
-            اللاعب ٢
+            اللاعب 2
             <input
               name="versus_player_two"
               value={second}
@@ -5644,10 +5870,10 @@ function VersusSetupModal({
             />
           </label>
           <div className="segmented">
-            <button type="button" className={length === 5 ? 'active' : ''} onClick={() => setLength(5)}>٥ أسئلة</button>
-            <button type="button" className={length === 10 ? 'active' : ''} onClick={() => setLength(10)}>١٠ أسئلة</button>
+            <button type="button" className={length === 5 ? 'active' : ''} onClick={() => setLength(5)}>5 أسئلة</button>
+            <button type="button" className={length === 10 ? 'active' : ''} onClick={() => setLength(10)}>10 أسئلة</button>
           </div>
-          <button type="submit" className="primary-btn">ابدأ دور {first.trim() || 'اللاعب ١'}</button>
+          <button type="submit" className="primary-btn">ابدأ دور {first.trim() || 'اللاعب 1'}</button>
         </form>
       </div>
     </div>,
@@ -5720,7 +5946,7 @@ function RankLadderModal({ xp, onClose }: { xp: number; onClose: () => void }) {
           <img className="rules-eagle" src="/Syrian_logo_icon_gold.svg" alt="" width={36} height={28} />
           <div className="rules-heading">
             <h2 id="ranks-title">سُلّم الرتب العسكرية</h2>
-            <p className="rules-subtitle">٢٥ إجابة صحيحة لكل رتبة</p>
+            <p className="rules-subtitle">25 إجابة صحيحة لكل رتبة</p>
           </div>
           <button type="button" className="rules-close" onClick={requestClose} aria-label="إغلاق">✕</button>
         </div>

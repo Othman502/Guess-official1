@@ -137,7 +137,7 @@ export function xpForCorrect(_fast = false): number {
 }
 
 export function formatArabicNumber(value: number): string {
-  return String(Math.max(0, Math.floor(value))).replace(/\d/g, (digit) => '٠١٢٣٤٥٦٧٨٩'[Number(digit)] ?? digit)
+  return String(Math.max(0, Math.floor(value)))
 }
 
 export function rankRequirementLabel(min: number): string {
@@ -478,35 +478,14 @@ export function strongestAndWeakest(stats: PersonalStats): {
   }
 }
 
-export function loadMatchBestMs(): number | null {
-  try {
-    const raw = localStorage.getItem(MATCH_BEST_KEY)
-    const value = raw == null ? NaN : Number(raw)
-    return Number.isFinite(value) && value > 0 ? value : null
-  } catch {
-    return null
-  }
-}
-
-export function saveMatchBestMs(elapsedMs: number): number {
-  const current = loadMatchBestMs()
-  const next = current == null ? elapsedMs : Math.min(current, elapsedMs)
-  try {
-    localStorage.setItem(MATCH_BEST_KEY, String(Math.round(next)))
-  } catch {
-    // Best time stays in memory if storage is unavailable.
-  }
-  return next
-}
-
 export function loadVersusNames(): [string, string] {
-  const parsed = readJson<[string, string]>(VERSUS_NAMES_KEY, ['اللاعب ١', 'اللاعب ٢'])
-  if (!Array.isArray(parsed)) return ['اللاعب ١', 'اللاعب ٢']
-  return [parsed[0]?.trim() || 'اللاعب ١', parsed[1]?.trim() || 'اللاعب ٢']
+  const parsed = readJson<[string, string]>(VERSUS_NAMES_KEY, ['اللاعب 1', 'اللاعب 2'])
+  if (!Array.isArray(parsed)) return ['اللاعب 1', 'اللاعب 2']
+  return [parsed[0]?.trim() || 'اللاعب 1', parsed[1]?.trim() || 'اللاعب 2']
 }
 
 export function saveVersusNames(names: [string, string]) {
-  writeJson(VERSUS_NAMES_KEY, [names[0].trim() || 'اللاعب ١', names[1].trim() || 'اللاعب ٢'])
+  writeJson(VERSUS_NAMES_KEY, [names[0].trim() || 'اللاعب 1', names[1].trim() || 'اللاعب 2'])
 }
 
 export function loadZoomChallenge(): boolean {

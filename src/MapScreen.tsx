@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { officials, photoUrl, shuffle } from './game'
+import { DAMASCUS_MARKER, SYRIA_MAP_PATHS, SYRIA_MAP_VIEWBOX } from './syriaMap'
 import { playCorrect, playWrong } from './utils/sound'
 import type { Official } from './types'
 
@@ -20,23 +21,6 @@ const GOVERNORATES = [
   'الحسكة',
 ] as const
 
-const MAP_SHAPES: Record<(typeof GOVERNORATES)[number], string> = {
-  الحسكة: 'M248 28 L332 36 L338 92 L292 108 L246 86 Z',
-  الرقة: 'M196 78 L248 70 L246 86 L292 108 L268 132 L214 124 Z',
-  حلب: 'M148 42 L214 36 L248 28 L246 70 L196 78 L154 72 Z',
-  إدلب: 'M108 58 L148 42 L154 72 L132 98 L102 88 Z',
-  اللاذقية: 'M78 78 L108 58 L102 88 L92 118 L70 108 Z',
-  طرطوس: 'M70 108 L92 118 L98 156 L72 162 L58 132 Z',
-  حماة: 'M132 98 L154 72 L196 78 L214 124 L176 138 L128 128 Z',
-  'دير الزور': 'M268 132 L292 108 L338 92 L346 168 L300 196 L248 168 Z',
-  حمص: 'M98 156 L128 128 L176 138 L214 124 L248 168 L220 214 L150 206 L108 188 Z',
-  'ريف دمشق': 'M108 188 L150 206 L220 214 L206 248 L156 256 L112 236 Z',
-  دمشق: 'M156 214 L178 210 L184 232 L162 238 Z',
-  القنيطرة: 'M92 214 L112 236 L108 258 L86 250 Z',
-  درعا: 'M112 236 L156 256 L168 286 L118 292 L96 262 Z',
-  السويداء: 'M168 286 L206 248 L232 268 L214 300 L176 304 Z',
-}
-
 function governors(): Official[] {
   return officials.filter((item) => item.category === 'governors' && item.title.startsWith('محافظ ') && item.governorate)
 }
@@ -44,10 +28,13 @@ function governors(): Official[] {
 export function MapScreen({
   onExit,
   onCorrect,
+  onComplete,
 }: {
   onExit: () => void
   onCorrect: () => void
+  onComplete: (result: { score: number; total: number; governorates: number; answers: { official: Official; correct: boolean }[] }) => void
 }) {
+  const answersRef = useRef<{ official: Official; correct: boolean }[]>([])
   const deck = useMemo(() => shuffle(governors()), [])
   const [index, setIndex] = useState(0)
   const [score, setScore] = useState(0)
@@ -58,7 +45,9 @@ export function MapScreen({
   function choose(name: string) {
     if (!current || picked) return
     setPicked(name)
-    if (name === current.governorate) {
+    const correct = name === current.governorate
+    answersRef.current.push({ official: current, correct })
+    if (correct) {
       setScore((prev) => prev + 1)
       playCorrect()
       onCorrect()
@@ -68,15 +57,32 @@ export function MapScreen({
   }
 
   function next() {
+    const finished = index + 1 >= deck.length
     setPicked(null)
+    if (finished) {
+      const answers = answersRef.current
+      onComplete({
+        score: answers.filter((item) => item.correct).length,
+        total: deck.length,
+        governorates: new Set(deck.map((item) => item.governorate).filter(Boolean)).size,
+        answers,
+      })
+    }
     setIndex((prev) => prev + 1)
+  }
+
+  function stateFor(name: string) {
+    if (!picked || !current) return ''
+    if (name === current.governorate) return 'is-correct'
+    if (picked === name) return 'is-wrong'
+    return ''
   }
 
   return (
     <main className="special-play map-screen">
       <header className="special-play-bar">
         <button type="button" className="ghost-btn" onClick={onExit}>→ رجوع</button>
-        <strong>خريطة سوريا — المحافظون</strong>
+        <strong>خمّن المحافظة</strong>
         <span>{done ? `${score}/${deck.length}` : `${index + 1}/${deck.length}`}</span>
       </header>
       {done || !current ? (
@@ -93,30 +99,33 @@ export function MapScreen({
               <span>{current.title}</span>
             </div>
           </div>
-          <svg className="syria-map" viewBox="0 0 370 320" role="img" aria-label="خريطة المحافظات السورية">
-            {GOVERNORATES.map((name) => {
-              const state = !picked ? '' : name === current.governorate ? 'is-correct' : picked === name ? 'is-wrong' : ''
-              return (
-                <path
-                  key={name}
-                  d={MAP_SHAPES[name]}
-                  className={state}
-                  onClick={() => choose(name)}
-                >
-                  <title>{name}</title>
-                </path>
-              )
-            })}
+          <svg className="syria-map" viewBox={SYRIA_MAP_VIEWBOX} role="img" aria-label="خريطة المحافظات السورية">
+            {GOVERNORATES.map((name) => (
+              <path
+                key={name}
+                d={SYRIA_MAP_PATHS[name]}
+                className={stateFor(name)}
+                onClick={() => choose(name)}
+              >
+                <title>{name}</title>
+              </path>
+            ))}
+            <circle
+              className={`damascus-marker ${stateFor('دمشق')}`}
+              cx={DAMASCUS_MARKER.x}
+              cy={DAMASCUS_MARKER.y}
+              r={DAMASCUS_MARKER.r}
+              onClick={() => choose('دمشق')}
+            >
+              <title>دمشق</title>
+            </circle>
           </svg>
           <div className="map-pills">
-            {GOVERNORATES.map((name) => {
-              const state = !picked ? '' : name === current.governorate ? 'is-correct' : picked === name ? 'is-wrong' : ''
-              return (
-                <button key={name} type="button" className={state} disabled={Boolean(picked)} onClick={() => choose(name)}>
-                  {name}
-                </button>
-              )
-            })}
+            {GOVERNORATES.map((name) => (
+              <button key={name} type="button" className={stateFor(name)} disabled={Boolean(picked)} onClick={() => choose(name)}>
+                {name}
+              </button>
+            ))}
           </div>
           {picked && (
             <div className="special-play-feedback">

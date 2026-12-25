@@ -55,29 +55,36 @@ export function CustomChallenge({
 
   return (
     <main className="special-play custom-screen">
-      <header className="special-play-bar">
-        <button type="button" className="ghost-btn" onClick={onExit}>→ رجوع</button>
+      <header className="special-play-bar custom-bar">
+        <button type="button" className="ghost-btn custom-back" onClick={onExit}>→ رجوع</button>
         <strong>تحدّي من اختيارك</strong>
         <span>{selected.length}/10</span>
       </header>
-      <label className="custom-name">
-        اسم المتحدّي
-        <input value={name} onChange={(event) => setName(event.target.value)} maxLength={24} />
-      </label>
-      <input
-        className="custom-search"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        placeholder="ابحث بالاسم أو المنصب"
-      />
-      <div className="custom-filters">
-        <button type="button" className={category === 'all' ? 'active' : ''} onClick={() => setCategory('all')}>الكل</button>
-        {PLAYABLE_CATEGORIES.map((item) => (
-          <button key={item} type="button" className={category === item ? 'active' : ''} onClick={() => setCategory(item)}>
-            {CATEGORY_PILL_LABELS[item]}
-          </button>
-        ))}
-      </div>
+
+      <section className="custom-card">
+        <label className="custom-name">
+          اسم المتحدّي
+          <input value={name} onChange={(event) => setName(event.target.value)} maxLength={24} />
+        </label>
+      </section>
+
+      <section className="custom-card">
+        <input
+          className="custom-search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="ابحث بالاسم أو المنصب"
+        />
+        <div className="custom-filters">
+          <button type="button" className={category === 'all' ? 'active' : ''} onClick={() => setCategory('all')}>الكل</button>
+          {PLAYABLE_CATEGORIES.map((item) => (
+            <button key={item} type="button" className={category === item ? 'active' : ''} onClick={() => setCategory(item)}>
+              {CATEGORY_PILL_LABELS[item]}
+            </button>
+          ))}
+        </div>
+      </section>
+
       <ul className="custom-list">
         {list.map((official) => (
           <li key={official.id}>
@@ -95,6 +102,7 @@ export function CustomChallenge({
           </li>
         ))}
       </ul>
+
       <div className="custom-actions">
         <button type="button" className="primary-btn" disabled={selected.length < 5} onClick={() => onPlay(selected, name.trim() || 'عثمان')}>
           العب هذه المجموعة

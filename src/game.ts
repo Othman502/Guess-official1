@@ -1065,7 +1065,7 @@ export function shareSummary(params: {
           : params.config.playKind === 'blitz'
             ? 'سباق الزمن 60 ثانية'
       : params.config.playKind === 'lives'
-        ? '٣ أرواح'
+        ? '3 أرواح'
         : params.config.playKind === 'favorites'
           ? 'مراجعة المفضلة'
           : ''
