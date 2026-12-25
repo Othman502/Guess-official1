@@ -54,7 +54,7 @@ function player(name: SoundName): HTMLAudioElement | null {
 }
 
 function applyElementVolume(audio: HTMLAudioElement) {
-  audio.volume = Math.max(0, Math.min(1, soundGain))
+  audio.volume = Math.max(0, Math.min(0.6, soundGain))
   audio.muted = !soundEnabled || soundGain <= 0
 }
 
@@ -77,7 +77,7 @@ export function setSoundEnabled(enabled: boolean) {
 }
 
 export function setSoundGain(gain: number) {
-  soundGain = Math.max(0, Math.min(1, gain))
+  soundGain = Math.max(0, Math.min(0.6, gain))
   soundEnabled = soundGain > 0
   for (const audio of players.values()) applyElementVolume(audio)
 }

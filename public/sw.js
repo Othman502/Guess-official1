@@ -1,4 +1,4 @@
-const CACHE = 'wujuh-aldawla-v3'
+const CACHE = 'wujuh-aldawla-v4'
 const SHELL = [
   '/',
   '/index.html',
