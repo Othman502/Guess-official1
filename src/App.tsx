@@ -503,6 +503,12 @@ function saveScreenScroll(screen: Screen) {
   screenScroll.set(screen, readScrollY())
 }
 
+function afterFirstPaint(task: () => void) {
+  window.requestAnimationFrame(() => {
+    window.setTimeout(task, 0)
+  })
+}
+
 function restoreScreenScroll(screen: Screen) {
   const y = screen === 'home' ? (screenScroll.get(screen) ?? 0) : 0
   writeScrollY(y)
@@ -524,7 +530,7 @@ function App() {
       screenLeaveTimer.current = null
     }
     saveScreenScroll(screenRef.current)
-    if (next === screenRef.current || prefersReducedMotion()) {
+    if (next === screenRef.current || next === 'results' || prefersReducedMotion()) {
       screenRef.current = next
       setScreenLeaving(false)
       setScreenState(next)
@@ -1462,7 +1468,9 @@ function App() {
       }
       return Math.max(best, streakNow)
     }, 0)
-    if (total > 0) setPersonalStats(recordPersonalStats(roundAnswers, Math.max(bestStreak, roundStreak)))
+    if (total > 0 && config.playKind === 'versus') {
+      setPersonalStats(recordPersonalStats(roundAnswers, Math.max(bestStreak, roundStreak)))
+    }
     if (config.playKind === 'versus' && versus?.player === 1) {
       const speeds = speedStats(roundAnswers)
       setVersus({
@@ -1491,49 +1499,54 @@ function App() {
       setScreen('versus')
       return
     }
-    if (config.playKind !== 'survival' && config.playKind !== 'blitz' && total > 0) {
-      const stored = saveBestScore({
-        score: finalScore,
-        total,
-        accuracy,
-        mode: config.mode,
-        categoryLabel: categoryLabel(config.category),
-      })
-      setBestScore(stored)
-    }
-    if (config.playKind === 'survival') {
-      setSurvivalBest(saveSurvivalBest(Math.max(bestStreak, roundStreak)))
-    }
-    if (config.playKind === 'lives') {
-      setLivesBest(saveLivesBest(Math.max(bestStreak, roundStreak)))
-    }
-    if (config.playKind === 'daily') {
-      setDailyStreak(recordDailyStreak(config.dailyDate ?? todayKey()))
-      const dateKey = config.dailyDate ?? todayKey()
-      if (!loadDailyResult(dateKey)) {
-        const saved = {
-          date: dateKey,
+    setScreen('results')
+    const finishedConfig = config
+    const finishedBest = Math.max(bestStreak, roundStreak)
+    afterFirstPaint(() => {
+      if (total > 0) setPersonalStats(recordPersonalStats(roundAnswers, finishedBest))
+      if (finishedConfig.playKind !== 'survival' && finishedConfig.playKind !== 'blitz' && total > 0) {
+        const stored = saveBestScore({
           score: finalScore,
           total,
-          mode: config.mode,
-          rapidChallenge: config.rapidChallenge,
-          bestStreak: Math.max(bestStreak, roundStreak),
-          answers: storeAnswers(roundAnswers),
-        }
-        saveDailyResult(saved)
-        setDailyResult(saved)
+          accuracy,
+          mode: finishedConfig.mode,
+          categoryLabel: categoryLabel(finishedConfig.category),
+        })
+        setBestScore(stored)
       }
-    }
-    const discovered = discoveryProgress('all', loadSeenStore()).seen
-    showBadgeToasts(
-      evaluateBadges({
-        config,
-        answers: roundAnswers,
-        bestStreak: Math.max(bestStreak, roundStreak),
-        discovered,
-      }),
-    )
-    setScreen('results')
+      if (finishedConfig.playKind === 'survival') {
+        setSurvivalBest(saveSurvivalBest(finishedBest))
+      }
+      if (finishedConfig.playKind === 'lives') {
+        setLivesBest(saveLivesBest(finishedBest))
+      }
+      if (finishedConfig.playKind === 'daily') {
+        setDailyStreak(recordDailyStreak(finishedConfig.dailyDate ?? todayKey()))
+        const dateKey = finishedConfig.dailyDate ?? todayKey()
+        if (!loadDailyResult(dateKey)) {
+          const saved = {
+            date: dateKey,
+            score: finalScore,
+            total,
+            mode: finishedConfig.mode,
+            rapidChallenge: finishedConfig.rapidChallenge,
+            bestStreak: finishedBest,
+            answers: storeAnswers(roundAnswers),
+          }
+          saveDailyResult(saved)
+          setDailyResult(saved)
+        }
+      }
+      const discovered = discoveryProgress('all', loadSeenStore()).seen
+      showBadgeToasts(
+        evaluateBadges({
+          config: finishedConfig,
+          answers: roundAnswers,
+          bestStreak: finishedBest,
+          discovered,
+        }),
+      )
+    })
   }
 
   function exitToHome() {
@@ -2042,15 +2055,17 @@ function App() {
               streak = answer.correct ? streak + 1 : 0
               bestStreakNow = Math.max(bestStreakNow, streak)
             }
-            showBadgeToasts(
-              evaluateBadges({
-                config: { ...config, playKind: 'standard', rapidChallenge: false },
-                answers,
-                bestStreak: bestStreakNow,
-                discovered: discoveryProgress('all', loadSeenStore()).seen,
-                mapPerfect: result.score === result.total && result.governorates >= 14 && result.total >= 14,
-              }),
-            )
+            afterFirstPaint(() => {
+              showBadgeToasts(
+                evaluateBadges({
+                  config: { ...config, playKind: 'standard', rapidChallenge: false },
+                  answers,
+                  bestStreak: bestStreakNow,
+                  discovered: discoveryProgress('all', loadSeenStore()).seen,
+                  mapPerfect: result.score === result.total && result.governorates >= 14 && result.total >= 14,
+                }),
+              )
+            })
           }}
         />
       )}
@@ -4608,7 +4623,7 @@ function ResultsScreen({
                   <span>{item.official.title}</span>
                 </div>
                 <em className="review-time">{reviewSpeedLabel(item)}</em>
-                <img src={photoUrl(item.official)} alt="" />
+                <img src={photoUrl(item.official)} alt="" loading="lazy" decoding="async" />
               </li>
             ))}
           </ul>
