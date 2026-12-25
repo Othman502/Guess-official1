@@ -5665,6 +5665,39 @@ html.theme-dark .rank-strip-track {
   color: #988561;
 }
 
+.rules-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.rules-toggle-arrow {
+  margin-inline-start: auto;
+  color: #988561;
+}
+
+.rules-group {
+  display: grid;
+  gap: 6px;
+}
+
+.rules-group h4 {
+  margin: 4px 0 0;
+  color: #4a151e;
+  font-size: 0.86rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
 .rules-section ul {
   list-style: none;
   margin: 0;
@@ -5968,6 +6001,8 @@ html.theme-dark .feedback span,
 html.theme-dark .quick-info,
 html.theme-dark .settings-section h3,
 html.theme-dark .rules-section h3,
+html.theme-dark .rules-section h4,
+html.theme-dark .rules-toggle,
 html.theme-dark .rules-section strong,
 html.theme-dark .rules-section span,
 html.theme-dark .settings-section p,
@@ -5992,6 +6027,7 @@ html.theme-dark .encyclopedia-list span,
 html.theme-dark .encyclopedia-list em,
 html.theme-dark .custom-list em,
 html.theme-dark .rules-section span,
+html.theme-dark .rules-toggle-arrow,
 html.theme-dark .dark-palette-grid button em {
   color: var(--dm-card-muted);
 }
@@ -7712,7 +7748,6 @@ html.theme-dark .info-pop {
   }
 }
 
-.honorific-progress,
 .results-honorific-progress {
   margin-top: 8px;
 }
@@ -8179,6 +8214,7 @@ html.theme-dark .org-card.is-president {
   background: #fbf9f4;
   border: 1px solid #d6cbb2;
   color: #260f14;
+  margin-top: 8px;
 }
 
 .results-honorific-progress {
@@ -8500,7 +8536,6 @@ html.theme-dark .big-scoreboard button.is-turn {
   }
 
   .home .info-host,
-  .home .honorific-progress,
   .home .discovery-progress,
   .home .custom-incoming {
     grid-column: 1;

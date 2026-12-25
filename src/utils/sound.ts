@@ -3,9 +3,6 @@ const SOUND_FILES = {
   wrong: '/sounds/wrong.wav',
   tick: '/sounds/tick.wav',
   timeout: '/sounds/timeout.wav',
-  promotion: '/sounds/promotion.wav',
-  badge: '/sounds/badge.wav',
-  tap: '/sounds/tap.wav',
   silent: '/sounds/silent.wav',
 } as const
 
@@ -150,11 +147,7 @@ export function bindAudioUnlock() {
     else void resumeContext()
   }
   window.addEventListener('touchend', unlock, { passive: true })
-  window.addEventListener('click', (event) => {
-    unlock()
-    const target = event.target
-    if (target instanceof Element && target.closest('button, a, .choice')) playTap()
-  })
+  window.addEventListener('click', unlock)
   window.addEventListener('pointerup', unlock)
   window.addEventListener('keydown', unlock)
   document.addEventListener('visibilitychange', resumeIfNeeded)
@@ -199,16 +192,4 @@ export function playTimeout() {
 
 export function playTimerTick(_isLastSecond: boolean) {
   playNamed('tick')
-}
-
-export function playPromotion() {
-  playNamed('promotion')
-}
-
-export function playBadge() {
-  playNamed('badge')
-}
-
-export function playTap() {
-  playNamed('tap')
 }
