@@ -3656,7 +3656,7 @@ function HomeScreen({
             <article className="special-card">
               <span className="special-card-icon" aria-hidden="true">♛</span>
               <strong>بطولة الشلّة</strong>
-              <span>من لاعبين إلى 8 حتى يظهر البطل.</span>
+              <span>من 2 إلى 8 لاعبين حتى يظهر البطل.</span>
               <div className="special-card-actions">
                 <button type="button" onClick={onStartTourney}>ابدأ</button>
               </div>

@@ -4135,6 +4135,11 @@ html.theme-dark .badges-list li.is-open span {
   background: transparent;
 }
 
+.mode-grid.core-modes .other-modes-toggle.is-open > span:not(.mode-card-icon),
+.mode-grid.core-modes .other-modes-toggle.is-open strong {
+  color: #fbf9f4;
+}
+
 .card-fields {
   display: flex;
   flex-wrap: wrap;
@@ -7188,8 +7193,13 @@ html.theme-dark .home-setup .exclude-box p {
 }
 
 .results .review-list li {
-  grid-template-columns: 26px minmax(0, 1fr) auto 46px;
+  grid-template-columns: auto minmax(0, 1fr) auto 46px;
   gap: 8px;
+  align-items: center;
+}
+
+.results .review-list li > .info-inline {
+  align-items: center;
 }
 
 .results .review-list img {
@@ -7198,7 +7208,9 @@ html.theme-dark .home-setup .exclude-box p {
   border-radius: 12px;
 }
 
-.review-mark {
+.review-mark,
+.review-list .review-mark,
+.results .review-list .review-mark {
   width: 26px;
   height: 26px;
   border-radius: 50%;
@@ -7206,11 +7218,13 @@ html.theme-dark .home-setup .exclude-box p {
   place-items: center;
   background: #fbf9f4;
   flex: none;
+  line-height: 0;
 }
 
 .review-mark svg {
   width: 14px;
   height: 14px;
+  display: block;
 }
 
 .review-mark.ok {
@@ -7533,8 +7547,12 @@ html.theme-dark .special-card em {
 
 .review-list .info-tip,
 .results-share-btn .info-tip,
-.review-counts .info-tip {
-  color: #4a151e;
+.review-counts .ok .info-tip {
+  color: #260f14;
+}
+
+.review-counts .bad .info-tip {
+  color: #fbf9f4;
 }
 
 .results-replay-btn .info-tip,
@@ -7587,6 +7605,15 @@ html.theme-dark .rank-strip .info-tip,
 html.theme-dark .discovery-progress .info-tip,
 html.theme-dark .results .review-panel .info-tip {
   color: #4a151e;
+}
+
+html.theme-dark .review-counts .ok .info-tip {
+  color: #260f14;
+}
+
+html.theme-dark .review-counts .bad .info-tip,
+html.theme-dark .results .review-panel .review-counts .bad .info-tip {
+  color: #fbf9f4;
 }
 
 html.theme-dark .results-score-card .info-tip,
