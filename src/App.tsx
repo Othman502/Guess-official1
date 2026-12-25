@@ -2434,7 +2434,10 @@ function BrandLockup({ bestScore }: { bestScore: BestScore | null }) {
         <div className="header-lockup-copy">
           <div className="header-lockup-republic">
             <SyrianFlag />
-            <span className="header-republic-ar">الجمهورية العربية السورية</span>
+            <div className="header-republic-names">
+              <span className="header-republic-ar">الجمهورية العربية السورية</span>
+              <span className="header-republic-en" dir="ltr">Syrian Arab Republic</span>
+            </div>
           </div>
           <p className="header-lockup-title">وجوه الدولة</p>
           <p className="header-lockup-faces" dir="ltr">

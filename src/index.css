@@ -209,6 +209,13 @@ button {
   max-width: 100%;
 }
 
+.header-republic-names {
+  min-width: 0;
+  display: grid;
+  justify-items: start;
+  gap: 0;
+}
+
 .header-republic-ar {
   color: #988561;
   font-family: 'Najwa Arabic', sans-serif;
@@ -216,6 +223,16 @@ button {
   font-size: 13px;
   letter-spacing: 0;
   line-height: 1.25;
+  white-space: nowrap;
+}
+
+.header-republic-en {
+  color: #4a151e;
+  font-family: 'Najwa Arabic', sans-serif;
+  font-weight: 400;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
   white-space: nowrap;
 }
 
@@ -5865,9 +5882,14 @@ html.theme-dark .header-lockup {
 
 html.theme-dark .header-lockup-title,
 html.theme-dark .header-lockup-faces,
+html.theme-dark .header-republic-en,
 html.theme-dark .credit-name,
 html.theme-dark .credit-handle {
   color: var(--dm-card-ink);
+}
+
+html.theme-dark .header-republic-ar {
+  color: #988561;
 }
 
 html.theme-dark .tourney-bracket li.is-current,
