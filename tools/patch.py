@@ -708,3 +708,21 @@ from step_menu_count import apply_menu_count as _lm_apply_menu_count
 _lm_apply_menu_count(dst)
 s = open(dst, encoding='utf8').read()
 # END expandable menu question counts
+
+
+# GB-52: scroll/clipping, menu paint, hints, food photos, progress code, reset dialog, chevron arrows, map cities.
+import os as _f52_os, sys as _f52_sys
+_f52_dir = _f52_os.path.dirname(_f52_os.path.abspath(__file__))
+if _f52_dir not in _f52_sys.path:
+    _f52_sys.path.insert(0, _f52_dir)
+from step_fix52 import apply_fix52 as _lm_apply_fix52
+_lm_apply_fix52(dst)
+
+
+# GB-52 photo audit: sharper governorate images, replace bad portraits/engravings/satellite, uncropped frames.
+import os as _p52_os, sys as _p52_sys
+_p52_dir = _p52_os.path.dirname(_p52_os.path.abspath(__file__))
+if _p52_dir not in _p52_sys.path:
+    _p52_sys.path.insert(0, _p52_dir)
+from step_photos52 import apply_photos52 as _lm_apply_photos52
+_lm_apply_photos52(_p52_os.path.dirname(_p52_os.path.dirname(_p52_os.path.abspath(dst))))

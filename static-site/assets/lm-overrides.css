@@ -102,7 +102,6 @@
 .lmgo-play .lm-q-photo,.atlas-map-screen .lm-q-photo{width:100%;margin:0;border-bottom:1px solid #b9a779;border-radius:18px}
 .lmgo-play .lm-q-photo .lm-place-figure img,.atlas-map-screen .lm-q-photo .lm-place-figure img{max-height:24dvh}
 /* ===== end question photos ===== */
-
 /* ===== lm: faster place images ===== */
 .lm-place-figure .lm-place-ph{background:#edebe0;max-height:34dvh}
 .lm-place-figure img.lm-place-fade{animation:lm-place-fade 150ms ease-out both!important}
@@ -470,3 +469,137 @@ html.theme-dark #root .lmmc-panel .lmmc-panel-inner{background:var(--dm-card,#ed
  width:100%;min-width:0;white-space:normal;overflow-wrap:break-word;text-wrap:balance;
 }
 /* ===== end expandable menu question counts ===== */
+
+/* ===== lm: fix52 ===== */
+/* Let question content keep its natural height so the question area can scroll. */
+#root .gov-play > .question-enter,
+#root .gov-map-play > .question-enter {
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  min-height: 0;
+}
+#root .gov-play > .question-enter > *,
+#root .gov-map-play > .question-enter > * {
+  flex-shrink: 0 !important;
+}
+#root .gov-question-card {
+  overflow: visible !important;
+  flex-shrink: 0 !important;
+}
+#root .gov-play .gov-feedback {
+  flex-shrink: 0 !important;
+  overflow: visible !important;
+  min-height: auto;
+}
+#root .gov-play .gov-hint-text {
+  flex-shrink: 0;
+}
+/* Ordering game: keep fit-to-page before answering; allow scroll once the result is shown. */
+#root main.lmgo.lmgo-play.lmgo-play.is-revealed {
+  height: auto;
+  min-height: 100dvh;
+  max-height: none;
+  overflow: visible;
+}
+
+/* Menu arrow: avoid WebKit paint drop of card contents when the panel opens. */
+#root .home.gov-home .gov-home-grid.lmmc-grid > .lmmc-cell {
+  overflow: visible;
+}
+#root .home.gov-home .lmmc-grid .lmmc-cell > .lmmc-panel {
+  animation: none;
+}
+#root .home.gov-home .lmmc-grid .lmmc-top > .gov-home-card {
+  transform: translateZ(0);
+}
+
+.lm-chev {
+  display: inline-block;
+  width: 0.95em;
+  height: 0.95em;
+  vertical-align: -0.12em;
+  flex: none;
+  overflow: visible;
+}
+.lm-head-back .lm-chev,
+.lmgo-back .lm-chev,
+.play-back .lm-chev {
+  width: 1.05em;
+  height: 1.05em;
+}
+.lmmc-toggle .lm-chev {
+  width: 14px;
+  height: 14px;
+  transition: transform .2s ease;
+}
+.lmmc-toggle.is-open .lm-chev {
+  transform: rotate(270deg) !important;
+}
+.lmmc-toggle .lm-chev.lm-chev-down { transform: rotate(90deg); }
+
+.lm-export-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #b9a779;
+  border-radius: 14px;
+  background: #fbf9f4;
+  text-align: center;
+}
+.lm-export-label { color: #4a151e; font-size: 14px; }
+.lm-export-long summary { cursor: pointer; color: #4a151e; }
+.lm-export-long textarea {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 6px 0;
+  font-size: 12px;
+}
+.lm-reset-rank { background: #260f14 !important; border-color: #260f14 !important; }
+
+.lm-city-line { stroke: #4a151e; stroke-width: 2; stroke-dasharray: 6 4; }
+.lm-city-true { fill: #b9a779; stroke: #260f14; stroke-width: 2; }
+.lm-city-tap.is-ok { fill: #b9a779; stroke: #260f14; stroke-width: 2; }
+.lm-city-tap.is-bad { fill: #4a151e; stroke: #fbf9f4; stroke-width: 2; }
+.lm-city-map { cursor: crosshair; }
+/* ===== end fix52 ===== */
+
+/* ===== lm: photo contain ===== */
+/* Show the whole photo inside its frame, with a neutral letterbox. */
+.portrait,
+.review-list img,
+.search-item img,
+.search-detail-portrait img,
+.encyclopedia-list img,
+.odd-face img,
+.map-governor img,
+.tourney-photo,
+.status-card img,
+.structure-group img,
+.org-card img,
+.structure-encyc-card img,
+.whoami-reveal img,
+.order-card img,
+.big-photo,
+.gov-photo-frame img,
+.gov-photo-card img,
+.gov-photo-banner-main,
+.lm-place-figure img,
+.lm-q-photo img {
+  object-fit: contain !important;
+  object-position: center center !important;
+}
+.portrait-frame,
+.search-detail-portrait,
+.gov-photo-frame,
+.gov-photo-card,
+.gov-photo-banner,
+.lm-place-figure,
+.lm-q-photo {
+  background: #fbf9f4 !important;
+}
+.gov-photo-banner-ambient {
+  object-fit: cover;
+}
+/* ===== end photo contain ===== */
