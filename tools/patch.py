@@ -81,6 +81,22 @@ rep('async function Ce(e=!1){', Q(r'''async function lmOpenSyria(id){await Ce();
 rep(Q(r"try{let t=O??await ya();k(t),P(e?'menu':null)"), Q(r"try{let t=O??await ya();k(t),lmMapFailed.current=!1,P(e?'menu':null)"))
 rep(Q(r"onBack:()=>P('menu')"), Q(r"onBack:lmFromSyria.current?lmBackSyria:()=>P('menu')"), 2)
 
+
+# Remove the duplicate atlas-sheet button from أسئلة سوريا only; keep the map screen button.
+rep(lm_atlas_anchor + "})", "null")
+
+# The removed button previously enabled compact layout rules on this screen.
+# Tie the same rules to the existing options grid so all card styles stay unchanged.
+import os as _lm_os
+_lm_base_css = _lm_os.path.join(_lm_os.path.dirname(_lm_os.path.abspath(dst)), 'index-DRcEB6p1.css')
+with open(_lm_os.path.join(_lm_os.path.dirname(_lm_os.path.abspath(src)), 'index-DRcEB6p1.css'), encoding='utf8') as _lm_f:
+    _lm_c = _lm_f.read()
+_lm_old_selector = ':has(.gov-mistakes-pill)'
+_lm_new_selector = ':has(.gov-mistakes-pill,.gov-home-grid)'
+assert _lm_c.count(_lm_old_selector) + _lm_c.count(_lm_new_selector) == 9
+with open(_lm_base_css, 'w', encoding='utf8') as _lm_f:
+    _lm_f.write(_lm_c.replace(_lm_old_selector, _lm_new_selector))
+
 # Active challenges opened from أسئلة سوريا also return there when the player exits.
 for lm_start in [
     Q(r"q.jsx(m_,{map:O,confirmExit:c,soundOn:u,onToggleSound:d,exitPromptNonce:s,"),
