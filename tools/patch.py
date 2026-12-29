@@ -45,5 +45,83 @@ wh = Q(r'''async function wh(e,t,n,r){let lmO=await lmWikiLoad(),lmG=e.get('govI
 rep('async function wh(e,t,n,r){', ov + wh)
 rep('e.qid&&a.set(' + B + 'qid' + B + ',e.qid),i&&a.set(' + B + 'wikiTitleAr' + B + ',i);', 'e.qid&&a.set(' + B + 'qid' + B + ',e.qid),i&&a.set(' + B + 'wikiTitleAr' + B + ',i);e.govId&&a.set(' + B + 'govId' + B + ',e.govId);')
 
+
+# Six map/atlas challenges inside the «أسئلة سوريا» screen.
+lm_cards = [
+ ('tap','اضغط المكان الصح على الخريطة','PIN THE PLACE','مدينة أو نهر أو معبر أو قلعة أو جبل',['101 تحدٍ','على الخريطة'],'M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'),
+ ('food','الأكلات واللهجات','FOOD & DIALECTS','أي محافظة تشتهر بهذه الأكلة أو الكلمة؟',['30 سؤال','مطبخ وتراث'],'M4 11h16a8 8 0 0 1-16 0zM8 20h8M9 7.5c-1-1.3 1-2.2 0-3.5M14 7.5c-1-1.3 1-2.2 0-3.5'),
+ ('order','رتّب جغرافياً','GEOGRAPHIC ORDER','رتّب المدن أو المعابر من الشمال أو من الشرق',['22 تحدٍ','شمال وجنوب وشرق'],'M5 5h14M5 5l-2 2M5 5l2 2M19 19H5M19 19l-2-2M10 10h9M5 14h9'),
+ ('near','أيهما أقرب؟','WHICH IS NEARER?','اختر المكان الأقرب جغرافياً',['27 سؤال','مسافات واتجاهات'],'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.8 8.2l-2.2 5.4-5.4 2.2 2.2-5.4z'),
+ ('places','مدن وبلدات وقرى','CITIES & VILLAGES','كل المحافظات أو داخل محافظة واحدة',['14 محافظة','المدن والقرى'],'M3 20h18M5 20V9l7-5 7 5v11M9 20v-6h6v6M12 4V2'),
+ ('govquiz','محافظات الخريطة','MAP GOVERNORATES','اضغط المحافظة المطلوبة خلال الجولة',['14 محافظة','تحدي الخريطة'],'M4.2 6.4 9.1 4.4l5.8 2.1 4.9-2v13.1l-4.9 2-5.8-2.1-4.9 2zM9.1 4.4v13.1M4.5 12l4.6-1 5.8 2 5-1.5'),
+]
+lm_js = []
+for key, title, en, desc, pills, path in lm_cards:
+    if key == 'places':
+        # Move the places card already present below the grid into the same grid, avoiding a duplicate.
+        sub = 'كل المحافظات أو داخل محافظة'
+        play = Q(r"I('all'),ef('forward'),lmFromSyria.current=!0,_('places')")
+    else:
+        sub = desc
+        play = Q(r"lmOpenSyria('%s')" % key)
+    card = "q.jsxs('button',{type:'button',className:'gov-home-card',@data-syria-atlas@:'%s',onClick:()=>{@PLAY@},children:[q.jsx('span',{className:'gov-home-icon',@aria-hidden@:'true',children:q.jsx('svg',{viewBox:'0 0 24 24',@aria-hidden@:'true',children:q.jsx('path',{d:'%s',fill:'none',stroke:'currentColor',strokeWidth:'1.7',strokeLinecap:'round',strokeLinejoin:'round'})})}),q.jsx('strong',{children:'%s'}),q.jsx('span',{children:'%s'})]},'syria-atlas-%s')" % (key, path, title, sub, key)
+    lm_js.append(Q(card.replace('@', chr(34)).replace(chr(34)+'PLAY'+chr(34), play)))
+
+lm_grid = Q(r"q.jsxs('div',{className:'gov-home-grid',children:")
+assert s.count(lm_grid) == 1
+lm_grid_start = s.index(lm_grid)
+lm_places_start = s.index(Q(r"]}),q.jsxs('button',{type:'button',className:'gov-home-card',onClick:()=>{I('all'),ef('forward'),_('places')}"), lm_grid_start)
+lm_atlas_anchor = Q(r"q.jsx('button',{type:'button',className:'gov-mistakes-pill',onClick:()=>void Ce(!0),children:'تحديات الخريطة والأطلس'")
+lm_places_end = s.index(lm_atlas_anchor, lm_places_start)
+s = s[:lm_places_start] + ',' + ','.join(lm_js) + Q(r"]}),") + s[lm_places_end:]
+
+rep("pe=l.useRef(null),me=l.useRef(null),he=l.useRef(null),ge=l.useRef(null),_e=l.useRef(0)",
+    "pe=l.useRef(null),me=l.useRef(null),he=l.useRef(null),ge=l.useRef(null),_e=l.useRef(0),lmFromSyria=l.useRef(!1),lmMapFailed=l.useRef(!1)")
+rep('async function Ce(e=!1){', Q(r'''async function lmOpenSyria(id){await Ce();if(lmMapFailed.current)return;lmFromSyria.current=!0;ce(id);id==='govquiz'?P('govquiz'):P('setup');window.scrollTo(0,0)}function lmBackSyria(){lmFromSyria.current=!1;fe(!1),H(null),U(null),P(null),ef('back'),_('hub');window.scrollTo(0,0)}async function Ce(e=!1){lmFromSyria.current=!1,lmMapFailed.current=!0;'''))
+rep(Q(r"try{let t=O??await ya();k(t),P(e?'menu':null)"), Q(r"try{let t=O??await ya();k(t),lmMapFailed.current=!1,P(e?'menu':null)"))
+rep(Q(r"onBack:()=>P('menu')"), Q(r"onBack:lmFromSyria.current?lmBackSyria:()=>P('menu')"), 2)
+
+# Active challenges opened from أسئلة سوريا also return there when the player exits.
+for lm_start in [
+    Q(r"q.jsx(m_,{map:O,confirmExit:c,soundOn:u,onToggleSound:d,exitPromptNonce:s,"),
+    Q(r"q.jsx(og,{map:O,progress:w,count:L,onCorrect:h,"),
+    Q(r"q.jsx(ag,{count:L,onCorrect:h,"),
+]:
+    lm_exit = Q(r"onExit:()=>P(null),")
+    rep(lm_start + lm_exit, lm_start + Q(r"onExit:lmFromSyria.current?lmBackSyria:()=>P(null),"))
+
+# Keep the confirmation dialog, and route confirmed exits from these challenges back to أسئلة سوريا.
+rep(Q(r"function xe(){fe(!1),ef('back'),i()}"), Q(r"function xe(){if(lmFromSyria.current){lmBackSyria();return}fe(!1),ef('back'),i()}"))
+rep("if(de)return q.jsx(h_,{title:de.title,score:de.score,total:de.total,answers:de.answers,onBack:r})",
+    Q(r"if(de)return q.jsx(h_,{title:de.title,score:de.score,total:de.total,answers:de.answers,onBack:lmFromSyria.current?()=>{lmFromSyria.current=!1,H(null),U(null),P(null),_('hub'),window.scrollTo(0,0)}:r})"))
+
+# Preserve post-processing applied to the previously published build.
+import re
+s = re.sub(B + r'((?:aria|data)-[a-z-]+)' + B + ':', lambda m: '"' + m.group(1) + '":', s)
+api_old = 'fetch(' + B + '/api/place-info?'
+s = s.replace(api_old, 'Promise.resolve(new Response(' + B + '{}' + B + ',{status:404})) || ' + api_old)
+rep('يضبط صوت العود من الكتم حتى المستوى العالي.', 'يضبط مستوى الصوت من الكتم حتى المستوى العالي.')
+
 open(dst, 'w', encoding='utf8').write(s)
+# Slightly smaller cards across the whole أسئلة سوريا options grid.
+import os
+lm_css_path = os.path.join(os.path.dirname(os.path.abspath(dst)), 'lm-overrides.css')
+lm_css_start = '/* ===== lm: compact Syria questions cards ===== */'
+lm_css_end = '/* ===== end compact Syria questions cards ===== */'
+lm_css = lm_css_start + r'''
+.home.gov-home .gov-home-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.home.gov-home .gov-home-grid > .gov-home-card{box-sizing:border-box;min-height:82px;padding:4px 5px;gap:2px;border-radius:15px;overflow:visible}
+.home.gov-home .gov-home-grid > .gov-home-card > .gov-home-icon{width:36px;height:36px;border-radius:10px}
+.home.gov-home .gov-home-grid > .gov-home-card > .gov-home-icon svg{width:20px;height:20px}
+.home.gov-home .gov-home-grid > .gov-home-card > strong{font-family:"Najwa Arabic",sans-serif;font-weight:400;font-size:13px;line-height:17px;max-width:100%;margin:0;white-space:normal;overflow-wrap:normal}
+.home.gov-home .gov-home-grid > .gov-home-card > span:not(.gov-home-icon){font-family:"Najwa Arabic",sans-serif;font-weight:400;font-size:11.5px;line-height:14.5px;max-width:100%;margin:0;white-space:normal;overflow-wrap:normal}
+''' + lm_css_end + '\n'
+lm_existing_css = open(lm_css_path, encoding='utf8').read()
+if lm_css_start in lm_existing_css:
+    lm_a = lm_existing_css.index(lm_css_start)
+    lm_b = lm_existing_css.index(lm_css_end, lm_a) + len(lm_css_end)
+    lm_existing_css = lm_existing_css[:lm_a] + lm_existing_css[lm_b:]
+with open(lm_css_path, 'w', encoding='utf8') as lm_f:
+    lm_f.write(lm_existing_css.rstrip() + '\n\n' + lm_css)
+
 print('patched ok', len(s))
