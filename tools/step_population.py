@@ -46,7 +46,7 @@ def apply_population(site):
         p = pop.get(q) if q else None
         # Estimate rule: anything known under 4000 goes (except tier 1), and villages with no
         # recorded population are assumed small. Tier 1, tier 2 with unknown pop and tier 4 stay.
-        if (tier != 1 and p is not None and p < 4000) or (tier == 3 and p is None):
+        if r[2] != "quneitra" and ((tier != 1 and p is not None and p < 4000) or (tier == 3 and p is None)):
             dropped.append(r)
             continue
         kept.append(r)

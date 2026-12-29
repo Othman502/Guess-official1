@@ -814,7 +814,7 @@ function LmMenuCount({children,setCount,resetCategory}){
      {id:"syria",title:"تحدي كل سوريا",max:3500,choices:Sd},
      {id:"food",title:"الأكلات واللهجات",max:25,choices:ng},
      {id:"near",title:"أيهما أقرب؟",max:27,choices:ng},
-     {id:"places",title:"مدن وبلدات وقرى",max:301,choices:i_},
+     {id:"places",title:"مدن وبلدات وقرى",max:390,choices:i_},
      {id:"govquiz",title:"محافظات الخريطة",max:lmGovModeGet()==="gov"?oa.length:oa.length+lmMapCities.length+101,choices:lmGovModeGet()==="gov"?[5,10,oa.length]:[5,10,15,20,25,30]}
    ];
    return defs.map(g=>({...g,options:g.choices.filter(n=>n>=5&&n<=Math.min(30,g.max))}));
