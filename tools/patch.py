@@ -698,3 +698,13 @@ from step_unify_photos import apply_unify as _lm_apply_unify_photos
 from step_qphotos import apply_qphotos as _lm_apply_qphotos
 _lm_apply_unify_photos(_qp2_os.path.dirname(_qp2_os.path.dirname(_qp2_os.path.abspath(dst))))
 _lm_apply_qphotos(_qp2_os.path.dirname(_qp2_os.path.dirname(_qp2_os.path.abspath(dst))), '/workspace/live_mod/unify_debug/question-photos.json')
+
+# Expandable question-count picker for the أسئلة سوريا menu.
+import os as _mc_os, sys as _mc_sys
+_mc_dir = _mc_os.path.dirname(_mc_os.path.abspath(__file__))
+if _mc_dir not in _mc_sys.path:
+    _mc_sys.path.insert(0, _mc_dir)
+from step_menu_count import apply_menu_count as _lm_apply_menu_count
+_lm_apply_menu_count(dst)
+s = open(dst, encoding='utf8').read()
+# END expandable menu question counts

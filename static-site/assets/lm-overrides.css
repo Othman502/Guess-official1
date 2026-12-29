@@ -102,6 +102,7 @@
 .lmgo-play .lm-q-photo,.atlas-map-screen .lm-q-photo{width:100%;margin:0;border-bottom:1px solid #b9a779;border-radius:18px}
 .lmgo-play .lm-q-photo .lm-place-figure img,.atlas-map-screen .lm-q-photo .lm-place-figure img{max-height:24dvh}
 /* ===== end question photos ===== */
+
 /* ===== lm: faster place images ===== */
 .lm-place-figure .lm-place-ph{background:#edebe0;max-height:34dvh}
 .lm-place-figure img.lm-place-fade{animation:lm-place-fade 150ms ease-out both!important}
@@ -369,3 +370,103 @@ html.theme-dark .atlas-map-screen > .atlas-prompt{color:#fbf9f4;background:#3a2c
 #root main.lmgo.lmgo-play.lmgo-play.is-revealed >.lmgo-actions .lmgo-primary{height:clamp(29.52px, calc(5.796px + 4.528vh), 48px);height:clamp(29.52px, calc(5.796px + 4.528dvh), 48px)}
 #root main.lmgo.lmgo-play.lmgo-play >.lmgo-sequence .lmgo-slots .lmgo-slot .lmgo-slot-number .lmgo-digit{top:clamp(0px, calc(3.52px - .377vh), 1.8px);top:clamp(0px, calc(3.52px - .377dvh), 1.8px)}
 /* ===== end geographic ordering redesign ===== */
+
+.home.gov-home .gov-home-grid > .lmmc-cell > .lmmc-top > .gov-home-card{box-sizing:border-box;min-height:82px;padding:4px 5px;gap:2px;border-radius:15px;overflow:visible}
+.home.gov-home .gov-home-grid > .lmmc-cell > .lmmc-top > .gov-home-card > .gov-home-icon{width:36px;height:36px;border-radius:10px}
+.home.gov-home .gov-home-grid > .lmmc-cell > .lmmc-top > .gov-home-card > .gov-home-icon svg{width:20px;height:20px}
+.home.gov-home .gov-home-grid > .lmmc-cell > .lmmc-top > .gov-home-card > strong{font-family:"Najwa Arabic",sans-serif;font-weight:400;font-size:13px;line-height:17px;max-width:100%;margin:0;white-space:normal;overflow-wrap:normal}
+.home.gov-home .gov-home-grid > .lmmc-cell > .lmmc-top > .gov-home-card > span:not(.gov-home-icon){font-family:"Najwa Arabic",sans-serif;font-weight:400;font-size:11.5px;line-height:14.5px;max-width:100%;margin:0;white-space:normal;overflow-wrap:normal}
+.home.gov-home .gov-home-grid > .lmmc-cell > .lmmc-top > .gov-home-card:last-child:nth-child(odd){grid-column:1 / -1}
+
+/* ===== lm: expandable menu question counts ===== */
+#root .home.gov-home .gov-home-grid.lmmc-grid{
+ align-items:start;
+}
+#root .home.gov-home .gov-home-grid.lmmc-grid > .lmmc-cell{
+ position:relative;display:flex;flex-direction:column;align-self:start;
+ box-sizing:border-box;width:100%;min-width:0;margin:0;padding:0;
+ background:#fbf9f4;border:1px solid #d5ccb8;border-radius:15px;
+ box-shadow:0 8px 18px rgba(38,15,20,.06);overflow:hidden;
+ transition:border-color .18s ease;
+}
+#root .home.gov-home .gov-home-grid.lmmc-grid > .lmmc-cell.is-open{
+ border-color:#b9a779;
+}
+#root .home.gov-home .lmmc-grid .lmmc-top{
+ display:flex;flex-direction:column;box-sizing:content-box;width:100%;min-width:0;flex:none;
+}
+#root .home.gov-home .gov-home-grid.lmmc-grid > .lmmc-cell > .lmmc-top > .gov-home-card{
+ box-sizing:border-box;display:grid;width:100%;height:auto;min-height:0;flex:1 0 auto;
+ margin:0;padding:3px 6px;border:0;border-radius:0;grid-template-columns:minmax(0,1fr);
+ background:transparent;box-shadow:none;animation:none;transform:none;
+}
+#root .home.gov-home .lmmc-grid .lmmc-top > .lmmc-toggle{
+ position:relative;display:grid;place-items:center;box-sizing:border-box;
+ width:100%;height:20px;min-width:0;min-height:20px;flex:0 0 20px;
+ padding:0;margin:0;border:0;border-top:1px solid #b9a779;border-radius:0;
+ background:transparent;box-shadow:none;color:#260f14;
+ font-family:"Najwa Arabic",sans-serif;font-weight:400;font-size:.95rem;line-height:1;
+ cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+ transition:background-color .18s ease,color .18s ease;
+}
+#root .home.gov-home .lmmc-grid .lmmc-top > .lmmc-toggle.is-open{
+ background:#f3ecdc;color:#260f14;
+}
+#root .home.gov-home .lmmc-grid .lmmc-toggle > span{
+ display:inline-block;margin:0;padding:0;color:inherit;
+ font-family:"Najwa Arabic",sans-serif;font-weight:400;font-size:.95rem;line-height:1;
+ transform:none;transition:transform .2s ease;
+}
+#root .home.gov-home .lmmc-grid .lmmc-toggle.is-open > span{transform:rotate(180deg)}
+#root .home.gov-home .lmmc-grid .lmmc-cell > .lmmc-panel{
+ display:block;box-sizing:border-box;width:100%;min-width:0;margin:0;padding:0;
+ border-top:1px solid #b9a779;background:#fbf9f4;
+ animation:lmmc-reveal .18s ease-out both;
+}
+#root .lmmc-panel .lmmc-panel-inner{
+ box-sizing:border-box;padding:8px 7px;background:#fbf9f4;
+ color:#260f14;text-align:center;direction:rtl;
+}
+#root .home.gov-home .lmmc-panel .lmmc-counts{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;direction:rtl;margin:0;padding:0;
+}
+#root .home.gov-home .lmmc-panel .lmmc-counts > button{
+ box-sizing:border-box;display:flex;align-items:center;justify-content:center;
+ width:100%;min-width:0;min-height:30px;height:30px;margin:0;padding:0;
+ color:#260f14;background:#fbf9f4;border:1px solid #b9a779;border-radius:999px;
+ box-shadow:none;font-size:14px;line-height:1;cursor:pointer;touch-action:manipulation;
+ -webkit-tap-highlight-color:transparent;
+}
+#root .home.gov-home .lmmc-panel .lmmc-counts > button.active{
+ color:#fbf9f4;background:#4a151e;border-color:#4a151e;
+}
+#root .home.gov-home .lmmc-panel .lmmc-start{
+ box-sizing:border-box;display:flex;align-items:center;justify-content:center;
+ width:100%;min-height:32px;height:32px;margin:7px 0 0;padding:0 8px;
+ color:#fbf9f4;background:#4a151e;border:1px solid #4a151e;border-radius:999px;
+ box-shadow:none;font-size:14px;line-height:1.4;cursor:pointer;touch-action:manipulation;
+ -webkit-tap-highlight-color:transparent;
+}
+#root .lmmc-panel button:disabled{opacity:.65;cursor:default}
+#root .lmmc-grid button:focus-visible{outline:2px solid #988561;outline-offset:-3px}
+#root .lmmc-grid,#root .lmmc-grid *,#root .lmmc-loading{
+ font-family:"Najwa Arabic",sans-serif!important;font-weight:400!important;font-synthesis:none;
+}
+@keyframes lmmc-reveal{from{opacity:0}to{opacity:1}}
+@media(max-width:350px){
+ #root .home.gov-home .lmmc-panel .lmmc-counts{gap:3px}
+ #root .lmmc-panel .lmmc-panel-inner{padding:6px 5px}
+}
+@media(prefers-reduced-motion:reduce){
+ #root .lmmc-grid .lmmc-cell,#root .lmmc-grid .lmmc-panel,#root .lmmc-grid .lmmc-toggle,
+ #root .lmmc-grid .lmmc-toggle > span{transition:none!important;animation:none!important}
+}
+html.theme-dark #root .home.gov-home .gov-home-grid.lmmc-grid > .lmmc-cell{
+ background:var(--dm-card,#f5f1e6);border-color:var(--dm-border,#c9b382);
+}
+html.theme-dark #root .home.gov-home .lmmc-grid .lmmc-cell > .lmmc-panel,
+html.theme-dark #root .lmmc-panel .lmmc-panel-inner{background:var(--dm-card,#edebe0)}
+#root .home.gov-home .gov-home-grid.lmmc-grid > .lmmc-cell > .lmmc-top > .gov-home-card > span:not(.gov-home-icon){
+ width:100%;min-width:0;white-space:normal;overflow-wrap:break-word;text-wrap:balance;
+}
+/* ===== end expandable menu question counts ===== */
