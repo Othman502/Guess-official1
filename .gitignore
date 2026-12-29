@@ -23,5 +23,3 @@ dist-ssr
 *.sln
 *.sw?
 
-# Duplicate of static-site, kept only as a local publish fallback.
-site/
