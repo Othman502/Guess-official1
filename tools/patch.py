@@ -737,7 +737,8 @@ _lm_apply_qa_css(_qa_os.path.dirname(_qa_os.path.dirname(_qa_os.path.abspath(dst
 
 # Population filter: drop places with known Wikidata population < 2000.
 from step_population import apply_population as _lm_apply_population
-_lm_apply_population(_qa_os.path.dirname(_qa_os.path.dirname(_qa_os.path.abspath(dst))))
+# Disabled 9:04 PM Dec 29: user asked to restore all villages.
+# _lm_apply_population(_qa_os.path.dirname(_qa_os.path.dirname(_qa_os.path.abspath(dst))))
 
 # Self-host remote photos as local WebP + governorate strip thumbnails.
 from step_selfhost import apply_selfhost as _lm_apply_selfhost

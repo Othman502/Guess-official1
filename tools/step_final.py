@@ -47,6 +47,8 @@ def apply_final(site):
 /* Badge toast: bottom by default; the inline script moves it off results content. */
 .badge-toast{top:auto!important;bottom:calc(env(safe-area-inset-bottom,0px) + 10px)!important;pointer-events:none;z-index:60;padding:7px 14px!important;min-width:min(70vw,220px)!important;font-size:14px}
 .badge-toast:after{display:none}
+/* Hide the small chevron on the header theme (moon) button. */
+.header-theme-chevron{display:none!important}
 /* أيهما أقرب on short phones: shrink the photo so all 4 options fit without scrolling. */
 @media (max-height:720px){#root .gov-play.lm-unify:not(.lm-unify-map) .lm-q-photo .lm-place-figure img{max-height:105px!important}}
 /* ===== end final fixes ===== */
@@ -83,3 +85,6 @@ def apply_final(site):
         js = js.replace(old, new)
         open(js_path, "w", encoding="utf8").write(js)
     print("final fixes applied; هجين questions reworded", n)
+
+    from step_fit import apply_fit
+    apply_fit(site)
