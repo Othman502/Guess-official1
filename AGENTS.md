@@ -2,6 +2,15 @@
 
 Standing rules for any AI agent working on **وجوه الدولة** (Faces of the State), the Arabic Syrian government officials quiz. Follow these rules on every change. Do not weaken them because a later request is shorter, framed as a mockup, or limited to one screen.
 
+## Canonical app
+
+- The canonical app is `static-site/`: the built bundle mirrored from https://guess-official.apps.grok.bot on 2026-12-29, plus the approved fixes.
+- Future edits go in `static-site/`. Publish that folder to https://guess-official-20e4.apps.grok.bot.
+- The previous Vite source is kept only as old code under `legacy-src/`. Do not treat it as the live app.
+- `tools/patch.py` is the script that produced `static-site/` from the original live bundle. The original unmodified mirror is not kept.
+- Design notes and approved fixes are in `docs/DESIGN_AND_FIXES.md`.
+- Owner rules: never push to GitHub unless the owner says «ارفع». No green except `#007A3D`. Use the Najwa font. Use Western digits. Place questions allow one hint per 10 questions.
+
 ## Owner and communication
 
 - Owner: **عثمان الحمدان** (Othman Al-Hamdan).
@@ -350,7 +359,9 @@ If a round started from «أنماط أخرى», Back returns there.
 
 ## Current state
 
-Features and screens on `main` after commit `556b84c`:
+As of 2026-12-29, `main` publishes `static-site/`. The older Vite app remains in `legacy-src/` for reference. The feature list below describes that legacy app, not the canonical static bundle.
+
+Features and screens of the legacy Vite app:
 
 - Welcome slides on first visit.
 - Home: settings, sound, dark-mode toggle, credit link, military rank strip, discovery count, core modes, play options, round setup, «المزيد», and the start button. Diplomatic title progress is not shown on Home.
