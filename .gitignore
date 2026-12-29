@@ -23,3 +23,6 @@ dist-ssr
 *.sln
 *.sw?
 
+
+# Canonical static build. The root publish uploads site/ instead, because this folder is published separately.
+static-site/
