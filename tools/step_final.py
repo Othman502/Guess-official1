@@ -88,3 +88,6 @@ def apply_final(site):
 
     from step_fit import apply_fit
     apply_fit(site)
+
+    from step_pin4 import apply_pin4
+    apply_pin4(site)

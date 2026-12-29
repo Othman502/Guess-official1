@@ -715,3 +715,23 @@ html body #root [data-lm-fit="2"] :is(.lm-place-figure img,.gov-photo-banner-mai
  html body #root [data-lm-fit] * {transition:none!important;}
 }
 /* ===== end answered question fit ===== */
+
+/* ===== four pin choices ===== */
+svg.gov-map.lm-pin4-map{overflow:visible}
+svg.gov-map.lm-pin4-map path{cursor:default}
+svg.gov-map .lm-pin4-label{font-family:"Najwa Arabic",sans-serif!important;font-weight:400!important;user-select:none;-webkit-user-select:none}
+svg.gov-map .lm-pin4-dot:focus{outline:none}
+svg.gov-map .lm-pin4-dot:focus-visible .lm-pin4-circle{stroke:#260f14;stroke-width:4}
+
+@media (max-width:900px){
+html body #root main.lm-unify-map:not([data-lm-fit]):has(svg.lm-pin4-map) .question-enter{gap:5px!important}
+html body #root main.lm-unify-map:not([data-lm-fit]):has(svg.lm-pin4-map) .lm-q-photo{width:100%!important;padding:4px!important;margin:0!important}
+html body #root main.lm-unify-map:not([data-lm-fit]):has(svg.lm-pin4-map) .lm-q-photo img{max-height:110px!important;width:auto!important;height:auto!important;object-fit:contain!important}
+html body #root main.lm-unify-map:not([data-lm-fit]):has(svg.lm-pin4-map) .gov-prompt-banner{padding:5px 10px!important;font-size:17px!important;line-height:1.3!important;margin:0!important}
+html body #root main.lm-unify-map:not([data-lm-fit]):has(svg.lm-pin4-map) .lm-govquiz-helpers button{height:36px!important;min-height:36px!important}
+html body #root main.lm-unify-map:not([data-lm-fit]):has(svg.lm-pin4-map) svg.lm-pin4-map{margin:0!important;max-height:var(--lm-pin4-map,340px)!important;height:var(--lm-pin4-map,auto)!important;min-height:0!important}
+}
+@media (min-width:0px) and (min-height:800px) and (max-width:900px){
+html body #root main.lm-unify-map:not([data-lm-fit]):has(svg.lm-pin4-map) .lm-q-photo img{max-height:180px!important}
+}
+/* ===== end four pin choices ===== */
