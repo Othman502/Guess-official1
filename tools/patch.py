@@ -726,3 +726,31 @@ if _p52_dir not in _p52_sys.path:
     _p52_sys.path.insert(0, _p52_dir)
 from step_photos52 import apply_photos52 as _lm_apply_photos52
 _lm_apply_photos52(_p52_os.path.dirname(_p52_os.path.dirname(_p52_os.path.abspath(dst))))
+
+# QA pass: menu card text overlap, bidi range, duplicate back button on places setup.
+import os as _qa_os, sys as _qa_sys
+_qa_dir = _qa_os.path.dirname(_qa_os.path.abspath(__file__))
+if _qa_dir not in _qa_sys.path:
+    _qa_sys.path.insert(0, _qa_dir)
+from step_qa_css import apply_qa_css as _lm_apply_qa_css
+_lm_apply_qa_css(_qa_os.path.dirname(_qa_os.path.dirname(_qa_os.path.abspath(dst))))
+
+# Population filter: drop places with known Wikidata population < 2000.
+from step_population import apply_population as _lm_apply_population
+_lm_apply_population(_qa_os.path.dirname(_qa_os.path.dirname(_qa_os.path.abspath(dst))))
+
+# Self-host remote photos as local WebP + governorate strip thumbnails.
+from step_selfhost import apply_selfhost as _lm_apply_selfhost
+_lm_apply_selfhost(_qa_os.path.dirname(_qa_os.path.dirname(_qa_os.path.abspath(dst))))
+
+# محافظات الخريطة: city dots, mode choice, حذف ٤ محافظات.
+from step_mapcity import apply_mapcity as _lm_apply_mapcity
+_lm_apply_mapcity(_qa_os.path.dirname(_qa_os.path.dirname(_qa_os.path.abspath(dst))))
+
+from step_near import apply_near as _lm_apply_near
+_lm_apply_near(_qa_os.path.dirname(_qa_os.path.dirname(_qa_os.path.abspath(dst))))
+from step_merge import apply_merge as _lm_apply_merge
+_lm_apply_merge(_qa_os.path.dirname(_qa_os.path.dirname(_qa_os.path.abspath(dst))))
+
+from step_final import apply_final as _lm_apply_final
+_lm_apply_final(_qa_os.path.dirname(_qa_os.path.dirname(_qa_os.path.abspath(dst))))

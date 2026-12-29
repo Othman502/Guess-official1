@@ -102,6 +102,7 @@
 .lmgo-play .lm-q-photo,.atlas-map-screen .lm-q-photo{width:100%;margin:0;border-bottom:1px solid #b9a779;border-radius:18px}
 .lmgo-play .lm-q-photo .lm-place-figure img,.atlas-map-screen .lm-q-photo .lm-place-figure img{max-height:24dvh}
 /* ===== end question photos ===== */
+
 /* ===== lm: faster place images ===== */
 .lm-place-figure .lm-place-ph{background:#edebe0;max-height:34dvh}
 .lm-place-figure img.lm-place-fade{animation:lm-place-fade 150ms ease-out both!important}
@@ -603,3 +604,34 @@ html.theme-dark #root .lmmc-panel .lmmc-panel-inner{background:var(--dm-card,#ed
   object-fit: cover;
 }
 /* ===== end photo contain ===== */
+
+/* ===== qa: menu card text spacing ===== */
+#root .home.gov-home .gov-home-grid.lmmc-grid > .lmmc-cell > .lmmc-top > .gov-home-card > strong{line-height:22px!important}
+#root .home.gov-home .gov-home-grid.lmmc-grid > .lmmc-cell > .lmmc-top > .gov-home-card > span:not(.gov-home-icon){line-height:18px!important}
+#root .home.gov-home .gov-home-grid.lmmc-grid > .lmmc-cell > .lmmc-top > .gov-home-card{row-gap:3px!important}
+/* ===== end qa ===== */
+
+/* ===== mapcity ===== */
+.gov-map path.lm-gov-removed{fill:#edebe0!important;opacity:.38;cursor:default;pointer-events:none}
+.lm-city-dot circle{transition:none}
+.lm-city-mark{font-family:"Najwa Arabic",sans-serif;font-weight:400;fill:#260f14}
+.lm-city-mark.is-bad{fill:#fbf9f4}
+.gov-play.lm-unify-map .quiz-actions.lm-govquiz-helpers{display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px!important;margin:0}
+.gov-play.lm-unify-map .quiz-actions.lm-govquiz-helpers .skip-btn{grid-column:auto}
+.gov-play.lm-unify-map .quiz-actions.lm-govquiz-helpers button{position:relative;height:48px;min-height:48px;border-radius:14px;background:#fbf9f4;border:1px solid #e0d6bd;box-shadow:0 2px 6px rgba(38,15,20,.08);color:#260f14;font-size:15px;padding:0 6px;display:flex;align-items:center;justify-content:center;font-family:"Najwa Arabic",sans-serif;font-weight:400}
+.gov-play.lm-unify-map .quiz-actions.lm-govquiz-helpers .hint-badge{position:absolute;top:-7px;left:6px;background:#4a151e;color:#fbf9f4;font-size:11px;min-width:18px;width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1.5px solid #fbf9f4;padding:0}
+.gov-play.lm-unify-map .quiz-actions.lm-govquiz-helpers button:disabled{opacity:.5}
+.lm-govquiz-setup .lm-govquiz-mode{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.lm-hero-mapgame{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;margin:8px 0 0;border-radius:14px;background:#fbf9f4;border:1px solid #b9a779;color:#260f14;font-family:"Najwa Arabic",sans-serif;font-weight:400;font-size:16px}
+/* ===== end mapcity ===== */
+
+/* ===== final fixes ===== */
+/* WebKit snapped the RTL photo strip to its far end on open, cutting the first photo and caption. */
+.lm-gov-photos{scroll-snap-type:none!important}
+.atlas-sheet .lm-gov-photo-caption{white-space:normal;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;text-overflow:ellipsis;overflow-wrap:anywhere;max-width:100%}
+/* Badge toast: bottom by default; the inline script moves it off results content. */
+.badge-toast{top:auto!important;bottom:calc(env(safe-area-inset-bottom,0px) + 10px)!important;pointer-events:none;z-index:60;padding:7px 14px!important;min-width:min(70vw,220px)!important;font-size:14px}
+.badge-toast:after{display:none}
+/* أيهما أقرب on short phones: shrink the photo so all 4 options fit without scrolling. */
+@media (max-height:720px){#root .gov-play.lm-unify:not(.lm-unify-map) .lm-q-photo .lm-place-figure img{max-height:105px!important}}
+/* ===== end final fixes ===== */

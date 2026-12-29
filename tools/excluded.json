@@ -1,0 +1,31 @@
+{
+ "excluded": {
+  "aleppo-neutral-2": [
+   "satellite"
+  ],
+  "homs-landmark-2": [
+   "bw"
+  ],
+  "raqqa-neutral-3": [
+   "satellite"
+  ],
+  "raqqa-neutral-4": [
+   "satellite"
+  ],
+  "tartus-neutral-5": [
+   "portrait"
+  ],
+  "deir-neutral-5": [
+   "satellite"
+  ],
+  "deir-landmark-1": [
+   "bw"
+  ],
+  "daraa-landmark-1": [
+   "bw"
+  ],
+  "damascus-neutral-1": [
+   "portrait"
+  ]
+ }
+}

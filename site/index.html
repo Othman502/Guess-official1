@@ -29,5 +29,35 @@
   </head>
   <body>
     <div id="root"></div>
-  </body>
+  <script id="lm-badge-toast-fix">
+(function(){
+  var SEL='.results,.gov-results,.lm-results,[class*="results"]';
+  var spaced=null;
+  function clearSpace(){ if(spaced){ spaced.style.removeProperty('margin-top'); spaced=null; } }
+  function place(){
+    var t=document.querySelector('.badge-toast'); if(!t){ clearSpace(); return; }
+    var res=document.querySelector('main.results, main[class*="result"], [class*="results-screen"]');
+    if(!res || !(res.getBoundingClientRect().height>0)){ clearSpace(); t.style.removeProperty('top'); t.style.removeProperty('bottom'); return; }
+    var h=t.offsetHeight||40;
+    var bar=document.querySelector('.results-topbar');
+    var top=(bar?bar.getBoundingClientRect().bottom:56)+8;
+    if(spaced!==res){ clearSpace(); spaced=res; }
+    var card=res.querySelector('.results-score-card')||res.firstElementChild;
+    card.style.setProperty('margin-top', (h+18)+'px', 'important');
+    spaced=card;
+    // recompute after padding shifted content
+    bar=document.querySelector('.results-topbar');
+    top=(bar?bar.getBoundingClientRect().bottom:56)+8;
+    t.style.setProperty('top', top+'px', 'important');
+    t.style.setProperty('bottom', 'auto', 'important');
+  }
+  var mo=new MutationObserver(function(){ place(); });
+  function start(){ mo.observe(document.body,{childList:true,subtree:true}); place(); }
+  if(document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+  setInterval(place, 400);
+  window.addEventListener('resize', place);
+  window.addEventListener('scroll', place, true);
+})();
+</script>
+</body>
 </html>

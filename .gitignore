@@ -26,3 +26,6 @@ dist-ssr
 
 # Canonical static build. The root publish uploads site/ instead, because this folder is published separately.
 static-site/
+
+# Previous Vite source, kept on disk and left out of the root publish upload.
+legacy-src/
