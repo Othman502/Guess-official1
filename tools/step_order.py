@@ -133,7 +133,9 @@ function ag({count,onCorrect,onDone,onExit,soundOn,onToggleSound}) {
  function choose(city){
    if(lockedRef.current||expire()||pickedRef.current.includes(city)||!item.items.includes(city))return;
    na();
-   updatePicked([...pickedRef.current,city]);
+   const selected=[...pickedRef.current,city];
+   updatePicked(selected);
+   if(selected.length===item.items.length)confirm();
  }
  function undo(){
    if(lockedRef.current||expire()||!pickedRef.current.length)return;
@@ -236,8 +238,7 @@ function ag({count,onCorrect,onDone,onExit,soundOn,onToggleSound}) {
      lmGo('div',{className:'lmgo-actions lmgo-actions-next'},
        lmGo('button',{type:'button',className:'lmgo-primary lmgo-next',onClick:next},index+1>=items.length?'عرض النتيجة':'السؤال التالي')):
      lmGo('div',{className:'lmgo-actions'},
-       lmGo('button',{type:'button',className:'lmgo-secondary lmgo-undo',disabled:!picked.length,onClick:undo},'تراجع'),
-       lmGo('button',{type:'button',className:'lmgo-primary lmgo-confirm',disabled:picked.length!==item.items.length,onClick:confirm},'تأكيد الترتيب'))
+       lmGo('button',{type:'button',className:'lmgo-secondary lmgo-undo',disabled:!picked.length,onClick:undo},'تراجع'))
  );
 }
 '''
@@ -315,7 +316,7 @@ CSS = r'''/* ===== lm: geographic ordering redesign ===== */
 #root main.lmgo .lmgo-slot.is-wrong .lmgo-slot-number{background:#4a151e;border-color:#4a151e;color:#fbf9f4}
 #root main.lmgo .lmgo-slot.is-correct .lmgo-slot-mark{background:#260f14;color:#fbf9f4}
 #root main.lmgo .lmgo-slot.is-wrong .lmgo-slot-mark{background:#fbf9f4;color:#4a151e}
-#root main.lmgo .lmgo-actions{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:auto;padding-top:2px;direction:rtl}
+#root main.lmgo .lmgo-actions{display:grid;grid-template-columns:1fr;gap:10px;margin-top:auto;padding-top:2px;direction:rtl}
 #root main.lmgo .lmgo-actions-next{grid-template-columns:1fr}
 @media(min-height:800px){
  #root main.lmgo-play:not(.is-revealed) .lmgo-slots{--lmgo-gap:12px}

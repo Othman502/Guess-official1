@@ -102,7 +102,6 @@
 .lmgo-play .lm-q-photo,.atlas-map-screen .lm-q-photo{width:100%;margin:0;border-bottom:1px solid #b9a779;border-radius:18px}
 .lmgo-play .lm-q-photo .lm-place-figure img,.atlas-map-screen .lm-q-photo .lm-place-figure img{max-height:24dvh}
 /* ===== end question photos ===== */
-
 /* ===== lm: faster place images ===== */
 .lm-place-figure .lm-place-ph{background:#edebe0;max-height:34dvh}
 .lm-place-figure img.lm-place-fade{animation:lm-place-fade 150ms ease-out both!important}
@@ -229,7 +228,7 @@ html.theme-dark .atlas-map-screen > .atlas-prompt{color:#fbf9f4;background:#3a2c
 #root main.lmgo .lmgo-slot.is-wrong .lmgo-slot-number{background:#4a151e;border-color:#4a151e;color:#fbf9f4}
 #root main.lmgo .lmgo-slot.is-correct .lmgo-slot-mark{background:#260f14;color:#fbf9f4}
 #root main.lmgo .lmgo-slot.is-wrong .lmgo-slot-mark{background:#fbf9f4;color:#4a151e}
-#root main.lmgo .lmgo-actions{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:auto;padding-top:2px;direction:rtl}
+#root main.lmgo .lmgo-actions{display:grid;grid-template-columns:1fr;gap:10px;margin-top:auto;padding-top:2px;direction:rtl}
 #root main.lmgo .lmgo-actions-next{grid-template-columns:1fr}
 @media(min-height:800px){
  #root main.lmgo-play:not(.is-revealed) .lmgo-slots{--lmgo-gap:12px}
